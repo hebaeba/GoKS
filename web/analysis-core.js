@@ -12,8 +12,20 @@ function positionKeys(snapshot){
  return keys;
 }
 function rebaseResults(previous,next,results){
- const oldKeys=positionKeys(previous),newKeys=positionKeys(next),byKey=new Map([...results].map(([i,v])=>[oldKeys[i],v]));
- return new Map(newKeys.flatMap((key,i)=>byKey.has(key)?[[i,{...byKey.get(key),index:i}]]:[]));
+ const kept=new Map();
+ if(!results.size||previous.size!==next.size||previous.komi!==next.komi)return kept;
+ // Only the common prefix has the same history. Compare each node once.
+ let before=S.parse(previous.sgf).root,after=S.parse(next.sgf).root;
+ const depth=Math.min(previous.path.length,next.path.length);
+ for(let i=0;i<=depth;i++){
+  if(!before||!after)throw Error('変化の経路が不正です');
+  if(JSON.stringify(analysisProps(before.props))!==JSON.stringify(analysisProps(after.props)))break;
+  if(results.has(i))kept.set(i,{...results.get(i),index:i});
+  if(i===depth)break;
+  before=before.children[previous.path[i]];
+  after=after.children[next.path[i]];
+ }
+ return kept;
 }
 // Visual annotations and prose do not change the engine position. DD is checked
 // separately against the selected analysis region by the UI.

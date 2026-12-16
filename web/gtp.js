@@ -110,7 +110,10 @@ class Bridge{
   const header=/^([=?])(\d+)(?:\s(.*))?$/.exec(line);
   if(header){const p=this.pending.get(header[2]);this.response=p||null;if(!p)return;p.failed=header[1]==='?';if(header[3])p.lines.push(header[3]);
    if(p.stream&&!p.failed){clearTimeout(p.timeout);p.stream.started=true;const seconds=p.stream.query.overrideSettings?.maxTime;
-    if(Number.isFinite(seconds)&&seconds<1e10)p.stream.timer=setTimeout(()=>this.interrupt(p.stream),Math.max(100,seconds*1000));
+    // A move can cancel the job while KataGo is acknowledging kata-analyze.
+    // Stop that stream now, otherwise it holds the queue indefinitely.
+    if(p.stream.cancelled)this.interrupt(p.stream);
+    else if(Number.isFinite(seconds)&&seconds<1e10)p.stream.timer=setTimeout(()=>this.interrupt(p.stream),Math.max(100,seconds*1000));
    }return;
   }
   const p=this.response;
