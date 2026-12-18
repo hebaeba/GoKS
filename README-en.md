@@ -1,16 +1,16 @@
 # GoKifuStudio / Go棋譜Studio
 
-**GoKS-v.1.2 (internal version 1.2.0)**
+**GoKS-pre.1.2 (internal version 1.2.0-pre.1)**
 
 GoKifuStudio is a Windows PC application for editing Go game records, analyzing positions with KataGo, and playing games. It supports Japanese and English and both Normal View and Simple View. The executable is `GoKS.exe`.
 
-## GoKS-v.1.2
+## GoKS-pre.1.2
 
-In Engine, select Detect hardware and review the suggested package. Use Automatic or choose a backend, then select Set up suggested or selected engine. Setup downloads KataGo v1.19.0. Check latest KataGo only queries GitHub.
+This Windows preview is for compatibility testing. Under Engine, click Show PC information, select a backend manually, then choose Set up selected engine. Setup installs KataGo v1.19.0 and a regular model. Check latest KataGo only queries GitHub.
 
-GoKS suggests OpenCL for NVIDIA, ROCm for recognized Radeon families and OpenVINO for Intel Arc or Iris Xe. If startup fails, try DirectML or CPU. CPU setup selects Eigen AVX2 when both AVX2 and FMA are available. Register CUDA and TensorRT manually. DLL names found beside GoKS or on PATH do not guarantee compatibility.
+Automatic hardware-based selection is planned for the stable release. The CPU shortcut always installs Eigen. Select Eigen AVX2 from the list. Human setup follows the same selector. Register CUDA and TensorRT manually. Detected DLL names do not guarantee compatibility.
 
-Start an idle engine and select Speed test. This divides visits by five seconds on a fixed four-move 19×19 position. Repeat after tuning and use the same model for comparisons.
+After initial tuning, stop analysis and run Speed test three times. The estimate divides visits by five seconds on a fixed four-move 19×19 position. Restarting the engine resets the rolling three-run median. Use the same model and search settings. Report human-style results separately.
 
 Under Analysis, open Focus analysis and click Pick moves. Enable the next recorded move option to follow the game as you navigate. Click empty intersections to toggle rings, then click Done to resume play. Moves share 50% of search and are cleared on position changes. When shading is enabled, pick inside the region.
 
@@ -34,7 +34,7 @@ Open **Individual downloads** under Engine. Choose **Get CPU engine** to downloa
 
 For instructions, open the included [Manual.html](Manual.html) and choose Japanese or English.
 
-If this is the source ZIP, it does not include an executable. Run the Windows build using GitHub Actions and obtain the generated `GoKS-v.1.2` artifact. Do not confuse the ready-to-use Windows ZIP from Releases with GitHub's automatically generated “Source code” archives.
+If this is the source ZIP, it does not include an executable. Run the Windows build using GitHub Actions and obtain the generated `GoKS-pre.1.2` artifact. Do not confuse the ready-to-use Windows ZIP from Releases with GitHub's automatically generated “Source code” archives.
 
 ## Changes in GoKS-v.1.1
 

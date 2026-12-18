@@ -1463,12 +1463,14 @@ Object.assign(window.KifuEnglish,{
   "KataGo v1.19以降を起動してください。": "Start KataGo v1.19 or later.",
   "空点を再クリックで解除。指定手全体に50％を配分します。": "Click again to remove. Focused moves share 50% of the search.",
   "本譜の次の手を重点解析（選択中の変化を含む）": "Focus on the next move along the selected line",
-  "PC性能を確認": "Detect hardware",
+  "PC情報を確認": "Show PC information",
   "自動選択": "Automatic",
-  "推奨・選択版をセットアップ": "Set up suggested or selected engine",
+  "選択した版をセットアップ": "Set up selected engine",
   "速度測定（5秒）": "Speed test (5 s)",
   "KataGo最新版を確認": "Check latest KataGo",
   "エンジンを展開できませんでした。手動セットアップをご利用ください。": "Extraction failed. Please use manual setup."
 });
 
 window.KifuEnglish['本譜の次の手も重点解析']='Also focus on the next recorded move';
+
+Object.assign(window.KifuEnglish,{'通常・人間型の種類':'Backend for normal and human play','同じモデル・同じ設定で比較してください。':'Compare using the same model and settings.','チューニング中':'Tuning'});

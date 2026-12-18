@@ -228,3 +228,7 @@ html body.sidebar-layout:not(.simple-mode) .workspace{
 #focus-pick[aria-pressed=true]{background:#704494;color:white}
 #focus-panel label,#analysis-batch>label{display:block;margin:6px 0}
 #focus-panel summary{cursor:pointer;font-weight:600}
+body .engine-dock #engine-notice:is([data-state="starting"],[data-state="tuning"]) #engine-elapsed{display:block;line-height:1.6;height:1.6em;white-space:nowrap;font-variant-numeric:tabular-nums}
+body #engine-log{overflow:auto;overflow-anchor:none}
+#engine-rate:not(:empty){display:block;white-space:pre-line;overflow-wrap:anywhere;user-select:text;padding:7px;background:#edf5f1;color:#193e33}
+body .engine-log[open] #engine-log{height:180px;box-sizing:border-box}
