@@ -24,3 +24,13 @@ test('CFG default and unsupported engines never receive a rank override',async()
  await assert.rejects(worker.applyHumanRank('rank_0d','kata-get-models'),/選び直し/);
  assert.deepEqual(commands,['kata-get-models']);
 });
+test('pre-AI opening profiles use the selected rank',async()=>{
+ const worker=new Session(),sent=[];
+ worker.command=async ([cmd])=>{sent.push(cmd);return ['[{"usesHumanSLProfile":true}]'];};
+ for(const key of humanRanks.keys()){
+  const profile=key.replace('rank_','preaz_');
+  await worker.applyHumanRank(profile,'kata-get-models kata-set-param');
+  assert.equal(sent.at(-1),'kata-set-param humanSLProfile '+profile);
+ }
+ await assert.rejects(worker.applyHumanRank('preaz_10d','kata-get-models'),/選び直し/);
+});

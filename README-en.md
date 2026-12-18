@@ -1,30 +1,44 @@
 # GoKifuStudio / Go棋譜Studio
 
-**GoKS-v.1.1 (internal version 1.1.0)**
+**GoKS-v.1.2 (internal version 1.2.0)**
 
 GoKifuStudio is a Windows PC application for editing Go game records, analyzing positions with KataGo, and playing games. It supports Japanese and English and both Normal View and Simple View. The executable is `GoKS.exe`.
+
+## GoKS-v.1.2
+
+In Engine, select Detect hardware and review the suggested package. Use Automatic or choose a backend, then select Set up suggested or selected engine. Setup downloads KataGo v1.19.0. Check latest KataGo only queries GitHub.
+
+GoKS suggests OpenCL for NVIDIA, ROCm for recognized Radeon families and OpenVINO for Intel Arc or Iris Xe. If startup fails, try DirectML or CPU. CPU setup selects Eigen AVX2 when both AVX2 and FMA are available. Register CUDA and TensorRT manually. DLL names found beside GoKS or on PATH do not guarantee compatibility.
+
+Start an idle engine and select Speed test. This divides visits by five seconds on a fixed four-move 19×19 position. Repeat after tuning and use the same model for comparisons.
+
+Under Analysis, open Focus analysis and click Pick moves. Enable the next recorded move option to follow the game as you navigate. Click empty intersections to toggle rings, then click Done to resume play. Moves share 50% of search and are cleared on position changes. When shading is enabled, pick inside the region.
+
+In full-game analysis, enable next-move focus to follow the selected main line or variation. The last position uses ordinary analysis. Both focus modes require KataGo v1.19 or newer.
+
+Human setup uses the same backend selector. Check model status after startup. In Match, choose 20 kyu through 9 dan and modern or pre-AI (2016) opening style independently for each player. The CFG option leaves both settings unchanged.
 
 ## Getting started
 
 Extract the complete Windows ZIP and run `GoKS.exe`. No KataGo engine is included. You can edit game records and play human-versus-human games without an engine.
 
-To register KataGo for CPU use, choose **CPU engine automatic setup** at the top of the Engine menu. After you confirm, GoKS downloads KataGo Eigen v1.18.1 and a model and installs them in the `katago` folder beside `GoKS.exe`. Progress is shown for each stage, and the engine is registered automatically on completion (there is no need to click Add to List). If an existing `katago` folder is present, it is backed up before replacement. If the destination is not writable, move GoKS into a writable folder or register the engine manually.
+To register KataGo for CPU use, choose **CPU engine automatic setup** in the Engine menu. After you confirm, GoKS downloads KataGo Eigen v1.19.0 and a model and installs them in a versioned engine folder beside `GoKS.exe`. Progress is shown for each stage, and the engine is registered automatically on completion (there is no need to click Add to List). If an installation of the same variant is present, it is backed up before replacement. If the destination is not writable, move GoKS into a writable folder or register the engine manually.
 
 The CPU engine version used by automatic setup is fixed and does not update automatically. For a newer engine, download the Windows ZIP from the official KataGo releases and extract it into a different folder, such as `katago-new`. Put the .gz model in that folder's `models` subfolder and register it under a different name in Engine List. For a model-only update, download a Network File from the official models list and save it in `models` under another filename. Use New to register the existing engine (`katago.exe`) with the new compressed model.
 
 [KataGo releases](https://github.com/lightvector/KataGo/releases) · [KataGo networks](https://katagotraining.org/networks/)
 
-Open **Individual downloads** under Engine. Choose **Get CPU engine** to download KataGo Eigen v1.18.1 and extract the ZIP. Choose **Get CPU model** and place the downloaded .gz file, without decompressing it, in the extracted engine folder or its `models` subfolder. Under Engine List, choose New, enter an Engine name, and use Browse beside the Engine, Model, and Config CFG fields to select the files. Click Add to List. Config CFG may be left blank. Check the Startup radio button beside an engine name if you want GoKS.exe to start it automatically.
+Open **Individual downloads** under Engine. Choose **Get CPU engine** to download KataGo Eigen v1.19.0 and extract the ZIP. Choose **Get CPU model** and place the downloaded .gz file, without decompressing it, in the extracted engine folder or its `models` subfolder. Under Engine List, choose New, enter an Engine name, and use Browse beside the Engine, Model, and Config CFG fields to select the files. Click Add to List. Config CFG may be left blank. Check the Startup radio button beside an engine name if you want GoKS.exe to start it automatically.
 
-[CPU engine](https://github.com/lightvector/KataGo/releases/download/v1.18.1/katago-v1.18.1-eigen-windows-x64.zip) / [CPU model](https://media.katagotraining.org/uploaded/networks/models/kata1/kata1-b10c128-s1141046784-d204142634.txt.gz)
+[CPU engine](https://github.com/lightvector/KataGo/releases/download/v1.19.0/katago-v1.19.0-eigen-windows-x64.zip) / [CPU model](https://media.katagotraining.org/uploaded/networks/models/kata1/kata1-b10c128-s1141046784-d204142634.txt.gz)
 
 For instructions, open the included [Manual.html](Manual.html) and choose Japanese or English.
 
-If this is the source ZIP, it does not include an executable. Run the Windows build using GitHub Actions and obtain the generated `GoKS-v.1.1` artifact. Do not confuse the ready-to-use Windows ZIP from Releases with GitHub's automatically generated “Source code” archives.
+If this is the source ZIP, it does not include an executable. Run the Windows build using GitHub Actions and obtain the generated `GoKS-v.1.2` artifact. Do not confuse the ready-to-use Windows ZIP from Releases with GitHub's automatically generated “Source code” archives.
 
 ## Changes in GoKS-v.1.1
 
-In Engine, choose “Set up human-style engine automatically”. GoKS installs CPU KataGo, the regular and human-style models, and a dedicated CFG in katago-human beside GoKS.exe, then registers Human-style KataGo in the engine list. You can use this option on a fresh installation.
+In Engine, choose “Set up human-style engine automatically”. GoKS installs the selected KataGo package, the regular and human-style models, and a dedicated CFG in a katago-human-1.19.0-variant folder beside GoKS.exe, then registers Human-style KataGo in the engine list. You can use this option on a fresh installation.
 
 In Match, select Human-style KataGo for Black or White, then choose a Human-style AI rank from 20 kyu to 9 dan before starting the game. Each side has its own setting. With the automatically installed CFG, “Use CFG setting” selects 1 dan.
 
@@ -34,7 +48,7 @@ Analysis continues with valid candidates if an engine returns an invalid value f
 
 ## Using older KataGo engines
 
-GoKS can launch [KataGo v1.2](https://github.com/lightvector/KataGo/releases/tag/v1.2) and use [igoh120-s618909184-d292623510.txt.gz](https://github.com/lightvector/KataGo/releases/tag/v1.2-igoh120), a legacy model trained with a focus on problem 120 of Igo Hatsuyoron. Other older versions of KataGo may also work.
+GoKS can launch KataGo v1.2 and use [igoh120-s618909184-d292623510.txt.gz](https://github.com/lightvector/KataGo/releases/tag/v1.2-igoh120), a legacy model trained with a focus on problem 120 of Igo Hatsuyoron. Other older versions of KataGo may also work.
 
 ## Features
 

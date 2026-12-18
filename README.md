@@ -1,31 +1,45 @@
 # Go棋譜Studio / GoKifuStudio
 
-**GoKS-v.1.1（内部バージョン1.1.0）**
+**GoKS-v.1.2（内部バージョン1.2.0）**
 
 Windows PC向けの棋譜編集・KataGo解析・対局アプリです。日本語／英語、通常表示／シンプル表示に対応します。実行ファイル名は `GoKS.exe` です。
+
+## GoKS-v.1.2
+
+「エンジン」→「PC性能を確認」でCPU・GPU名と推奨版を確認します。「自動選択」のまま「推奨・選択版をセットアップ」を押すか、一覧で種類を指定します。取得するKataGoはv1.19.0固定です。「KataGo最新版を確認」はGitHubの公開版を照会するだけです。
+
+NVIDIAはOpenCL、対応するRadeonはROCm、Intel Arc・Iris XeはOpenVINOを優先します。GPU名による推定のため、起動しない場合はDirectMLかCPU版をお試しください。CPU版はAVX2とFMAの両方があればEigen AVX2を選びます。CUDA・TensorRTは手動登録です。GoKSのフォルダーとPATHにある関連DLLの名前は互換性を保証しません。
+
+エンジンを起動し「速度測定（5秒）」を押します。19路の固定4手局面で訪問数を5秒で割った概算です。解析中は停止してから測定してください。初回の調整後に同じモデルで比較してください。
+
+「解析」→「重点解析」→「盤上で指定」で空点を複数選びます。「本譜の次の手も重点解析」をオンにすると移動先でも次の手を自動選択します。紫の輪は再クリックで外れます。「指定を終了」で着手操作に戻り、局面が変わると指定は消えます。解析中の変更も可能です。指定手全体に探索の50％を振り向け、他の候補も読みます。網掛け制限中は範囲内だけ指定できます。
+
+「全局解析」で本譜の次の手の重点解析をオンにすると、選択中の手順に沿って各局面の次の一手を重点的に読みます。最終局面は通常解析です。どちらの重点解析もKataGo v1.19以降で使用できます。
+
+人間型の自動セットアップも同じ選択欄を使用します。起動後にモデルの有無が表示されます。「対局」で黒白別に20級～9段を選び、棋風を現代またはAI普及前（2016年頃）の布石から選びます。棋力でCFGを選ぶと棋風もCFGに従います。
 
 ## 起動
 
 Windows用ZIPをすべて展開し、`GoKS.exe` を起動します。エンジンは同梱していません。棋譜編集と人間同士の対局はエンジンが無くても使えます。
 
-「エンジン」メニュー先頭の「CPU版エンジンを自動セットアップ」を選ぶとKataGo(CPU)を登録できます。確認後、GoKS.exeの隣のkatagoフォルダーへKataGo Eigen v1.18.1とモデルを取得・配置します。各工程の進行状況が表示され、完了するとエンジンリストへ自動登録されます（「リストに追加」は不要です）。既存のkatagoフォルダーがある場合はバックアップを保存してから入れ替えます。保存できない場合はGoKSを自分が書き込める場所へ移すか、手動登録を選んでください。
+「エンジン」メニューの「CPU版エンジンを自動セットアップ」を選ぶとKataGo(CPU)を登録できます。確認後、GoKS.exeの隣の版別・種類別フォルダーへKataGo Eigen v1.19.0とモデルを取得・配置します。各工程の進行状況が表示され、完了するとエンジンリストへ自動登録されます（「リストに追加」は不要です）。同じ版・種類のフォルダーがある場合はバックアップを保存してから入れ替えます。保存できない場合はGoKSを自分が書き込める場所へ移すか、手動登録を選んでください。
 
 CPU版エンジンは固定で、自動更新しません。エンジンを更新するにはKataGo公式リリースから新しいWindows版ZIPを入手し、既存のkatagoとは別のフォルダー（例：katago-new）に展開します。使うモデル（拡張子.gzのファイル）をその中のmodelsに置き、「エンジンリスト」で別名登録してください。モデルだけ更新する場合は公式モデル一覧からNetwork Fileを入手し、元のモデルとは別名でmodelsに置きます。「新規」でエンジン(katago.exe)と新しいモデル（拡張子.gzのファイル）を登録します。
 
 [KataGo releases](https://github.com/lightvector/KataGo/releases) · [KataGo networks](https://katagotraining.org/networks/)
 
 
-「エンジン」から「個別ダウンロード」を開きます。「CPU版エンジンを入手」でKataGo Eigen v1.18.1を入手したらZIPを展開します。「CPU版モデルを入手」で取得した.gzを解凍せず、そのフォルダーまたはmodels内に置きます。エンジンリスト下の「新規」から「エンジンの名前」を記入、「エンジン」「モデル」「設定CFG」を欄の右端にある「参照」から指定してください。記入・指定されたら「リストに追加」を押します。「設定CFG」は空欄でも構いません。エンジン名右の「起動時」ラジオボタンにチェックするとGoKS.exeの起動時に自動起動します。
+「エンジン」から「個別ダウンロード」を開きます。「CPU版エンジンを入手」でKataGo Eigen v1.19.0を入手したらZIPを展開します。「CPU版モデルを入手」で取得した.gzを解凍せず、そのフォルダーまたはmodels内に置きます。エンジンリスト下の「新規」から「エンジンの名前」を記入、「エンジン」「モデル」「設定CFG」を欄の右端にある「参照」から指定してください。記入・指定されたら「リストに追加」を押します。「設定CFG」は空欄でも構いません。エンジン名右の「起動時」ラジオボタンにチェックするとGoKS.exeの起動時に自動起動します。
 
-[CPU版エンジン](https://github.com/lightvector/KataGo/releases/download/v1.18.1/katago-v1.18.1-eigen-windows-x64.zip) ／ [CPU版モデル](https://media.katagotraining.org/uploaded/networks/models/kata1/kata1-b10c128-s1141046784-d204142634.txt.gz)
+[CPU版エンジン](https://github.com/lightvector/KataGo/releases/download/v1.19.0/katago-v1.19.0-eigen-windows-x64.zip) ／ [CPU版モデル](https://media.katagotraining.org/uploaded/networks/models/kata1/kata1-b10c128-s1141046784-d204142634.txt.gz)
 
 使い方は同梱の [Manual.html](Manual.html) を開いてください。日本語・英語を切り替えられます。
 
-このZIPがソース版の場合、実行ファイルは含まれません。GitHub ActionsでWindowsビルドを実行し、生成された `GoKS-v.1.1` のArtifactsを取得します。Releasesの利用者向けZIPとGitHub自動生成の「Source code」は区別してください。
+このZIPがソース版の場合、実行ファイルは含まれません。GitHub ActionsでWindowsビルドを実行し、生成された `GoKS-v.1.2` のArtifactsを取得します。Releasesの利用者向けZIPとGitHub自動生成の「Source code」は区別してください。
 
 ## GoKS-v.1.1の主な変更
 
-「エンジン」→「人間型エンジンを自動セットアップ」を選ぶと、GoKS.exeの隣の katago-human フォルダーにCPU版KataGo、通常モデル、人間型モデル、専用CFGが入り、エンジンリストに「人間型KataGo」が登録されます。CPU版の事前セットアップやCFGの手入力は不要です。
+「エンジン」→「人間型エンジンを自動セットアップ」を選ぶと、GoKS.exeの隣の katago-human-1.19.0-種類 フォルダーに選択版KataGo、通常モデル、人間型モデル、専用CFGが入り、エンジンリストに「人間型KataGo」が登録されます。CPU版の事前セットアップやCFGの手入力は不要です。
 
 「対局」で黒番または白番に人間型KataGoを選び、対局を始める前に「人間型AIの棋力」を20級～9段から選びます。黒番と白番は別々に指定できます。「CFGの設定を使う」を選ぶと、自動セットアップ版では初段になります。
 
@@ -35,7 +49,7 @@ CPU版エンジンは固定で、自動更新しません。エンジンを更�
 
 ## 旧版KataGoの利用
 
-GoKSは[KataGo v1.2](https://github.com/lightvector/KataGo/releases/tag/v1.2)を起動できます。『囲碁発陽論』第120問に重点を置いて訓練された旧形式のモデル [igoh120-s618909184-d292623510.txt.gz](https://github.com/lightvector/KataGo/releases/tag/v1.2-igoh120) も使えます。ほかの旧版KataGoも動作する可能性があります。
+GoKSはKataGo v1.2を起動できます。『囲碁発陽論』第120問に重点を置いて訓練された旧形式のモデル [igoh120-s618909184-d292623510.txt.gz](https://github.com/lightvector/KataGo/releases/tag/v1.2-igoh120) も使えます。ほかの旧版KataGoも動作する可能性があります。
 
 ## 機能
 
