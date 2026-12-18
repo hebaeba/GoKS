@@ -11,23 +11,49 @@ try {
  $base=(Get-Location).ProviderPath
  $human=![string]::IsNullOrEmpty($env:GOKS_HUMAN_CFG)
  $folder=if($human){'katago-human'}else{'katago'}
+ $backend=$env:GOKS_BACKEND
+ if(!$backend){$backend='eigen'}
+ if($backend -eq 'latest'){
+  $code='download'
+  [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12
+  $latest=Invoke-RestMethod -Uri 'https://api.github.com/repos/lightvector/KataGo/releases/latest' -Headers @{'User-Agent'='GoKS-version'} -TimeoutSec 20
+  Write-Output (@{tag=$latest.tag_name}|ConvertTo-Json -Compress)
+  return
+ }
+ if($backend -eq 'detect'){
+  $gpu=@(); $cpu=''
+  try {$gpu=@(Get-CimInstance Win32_VideoController -OperationTimeoutSec 8 | ForEach-Object {$_.Name})}catch{}
+  try {$cpu=(Get-CimInstance Win32_Processor -OperationTimeoutSec 8 | Select-Object -First 1).Name}catch{}
+  $dll=@()
+  foreach($dir in (@($base)+($env:Path -split ';'))){
+   if(!$dir -or $dir -notmatch '^[A-Za-z]:[\\/]'){continue}
+   foreach($pattern in 'cudnn64_*.dll','nvinfer_*.dll','cudart64_*.dll'){
+    $dll+=@(Get-ChildItem -LiteralPath $dir -Filter $pattern -File -ErrorAction SilentlyContinue | ForEach-Object {$_.Name})
+   }
+  }
+  Write-Output (@{gpu=$gpu;cpu=$cpu;avx2=($env:GOKS_AVX2 -eq '1');dll=@($dll|Sort-Object -Unique)}|ConvertTo-Json -Compress)
+  return
+ }
+ $packages=@{eigen='eigen';eigenavx2='eigenavx2';opencl='opencl';directml='onnx1.24.4-directml';openvino='onnx-openvino2026.2.1';gfx103X='rocm7.13-gfx103X';gfx110X='rocm7.13-gfx110X';gfx1151='rocm7.13-gfx1151';gfx120X='rocm7.13-gfx120X'}
+ if(!$packages.ContainsKey($backend)){throw 'backend'}
+ $folder+='-1.19.0-'+$backend
  $dest=Join-Path $base $folder
  # Existing katago directories may have a missing model. Always permit repair.
  # Installation is built and verified in staging before any existing files move.
  $stage=Join-Path $base ('.goks-install-'+[guid]::NewGuid().ToString('N'))
  [void][IO.Directory]::CreateDirectory($stage)
- $asset='katago-v1.18.1-eigen-windows-x64.zip'
+ $asset='katago-v1.19.0-'+$packages[$backend]+'-windows-x64.zip'
  $model='kata1-b10c128-s1141046784-d204142634.txt.gz'
  $zip=Join-Path $stage $asset
  Report 'KataGoをダウンロード中' 0
  $code='download'
  [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12
- $release=Invoke-RestMethod -Uri 'https://api.github.com/repos/lightvector/KataGo/releases/tags/v1.18.1' -Headers @{'User-Agent'='GoKS-engine-setup'} -TimeoutSec 45
+ $release=Invoke-RestMethod -Uri 'https://api.github.com/repos/lightvector/KataGo/releases/tags/v1.19.0' -Headers @{'User-Agent'='GoKS-engine-setup'} -TimeoutSec 45
  $meta=@($release.assets | Where-Object name -eq $asset)
  $code='verify'
  if($meta.Count -ne 1 -or $meta[0].digest -notmatch '^sha256:[a-fA-F0-9]{64}$'){throw 'digest'}
  $code='download'
- Invoke-WebRequest -UseBasicParsing -TimeoutSec 300 -Uri ('https://github.com/lightvector/KataGo/releases/download/v1.18.1/'+$asset) -OutFile $zip
+ Invoke-WebRequest -UseBasicParsing -TimeoutSec 1800 -Uri ('https://github.com/lightvector/KataGo/releases/download/v1.19.0/'+$asset) -OutFile $zip
  Report 'KataGoをダウンロード中' 30
  $code='verify'
  if('sha256:'+(Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $meta[0].digest){throw 'zip'}
@@ -64,10 +90,16 @@ try {
   $code='verify'
   if((Get-FileHash -LiteralPath $humanFile -Algorithm SHA256).Hash -ne '637746e44f0efe00ad1245a50aa9bbf0716efe364c43965ead97bd6835d84ab5'){throw 'human model'}
   $code='write'
-  [IO.File]::WriteAllText((Join-Path $root 'human_gtp.cfg'),$env:GOKS_HUMAN_CFG)
+  $cfg=$env:GOKS_HUMAN_CFG
   $info.config=$workdir+'/human_gtp.cfg'
   $info.extraArgs=@('-human-model',('models/'+$humanName))
  }
+ if(!$human){$cfg=$env:GOKS_DEFAULT_CFG}
+ if($backend -in 'directml','openvino'){
+  $cfg+="`nonnxProvider = "+$backend+"`n"
+  if(!$human){$info.config=$workdir+'/default_gtp.cfg'}
+ }
+ if($info.config){[IO.File]::WriteAllText((Join-Path $root ([IO.Path]::GetFileName($info.config))),$cfg)}
  Report 'エンジンを登録中' 95
  $code='write'
  if (Test-Path -LiteralPath $dest) {

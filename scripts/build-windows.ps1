@@ -10,7 +10,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Windows build failed. No release was created.'
 if (Test-Path dist) { Remove-Item dist -Recurse -Force }
 New-Item -ItemType Directory dist | Out-Null
 Copy-Item src-tauri/target/release/kifu-editor.exe dist/GoKS.exe
-Copy-Item README.md, README-en.md, Manual.html, THIRD_PARTY_NOTICES.md dist -Force
+Copy-Item README.md, README-en.md, Manual.html, TEST-v1.2.md, THIRD_PARTY_NOTICES.md dist -Force
 Copy-Item web/LICENSE.txt dist/LICENSE.txt -Force
 Copy-Item web/licenses.html, web/licenses-en.html dist -Force
 Copy-Item web/licenses dist/licenses -Recurse -Force

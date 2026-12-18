@@ -20,6 +20,13 @@ async fn engine_call(action:String,mut payload:Value,state:tauri::State<'_,Deskt
  }
  if action=="install_recommended" {
   #[cfg(windows)] {
+   let backend=payload["backend"].as_str().unwrap_or("eigen").to_owned();
+   if !matches!(backend.as_str(),"latest"|"detect"|"eigen"|"eigenavx2"|"opencl"|"directml"|"openvino"|"gfx103X"|"gfx110X"|"gfx1151"|"gfx120X"){return Err("Unsupported backend".into());}
+   #[cfg(target_arch="x86_64")]
+   let avx2=std::is_x86_feature_detected!("avx2") && std::is_x86_feature_detected!("fma");
+   #[cfg(not(target_arch="x86_64"))]
+   let avx2=false;
+   if backend=="eigenavx2" && !avx2{return Err("AVX2/FMA unavailable".into());}
    let human=payload["human"].as_bool().unwrap_or(false);
    let progress=state.install.clone();
    {
@@ -35,6 +42,8 @@ async fn engine_call(action:String,mut payload:Value,state:tauri::State<'_,Deskt
     let ps=PathBuf::from(std::env::var_os("SystemRoot").ok_or("SystemRoot")?).join("System32/WindowsPowerShell/v1.0/powershell.exe");
     let mut child=std::process::Command::new(ps)
      .args(["-NoLogo","-NoProfile","-NonInteractive","-Command",include_str!("../../backend/install-recommended.ps1")])
+     .env("GOKS_BACKEND",backend).env("GOKS_AVX2",if avx2 {"1"} else {"0"})
+     .env("GOKS_DEFAULT_CFG",include_str!("../../config/default_gtp.cfg").lines().filter(|s|!s.trim_start().starts_with('#')&&!s.trim().is_empty()).collect::<Vec<_>>().join("\n"))
      .env("GOKS_HUMAN_CFG",if human {include_str!("../../config/human_gtp.cfg")} else {""})
      .current_dir(base).creation_flags(0x08000000).stdout(Stdio::piped()).stderr(Stdio::null())
      .spawn().map_err(|e|e.to_string())?;
@@ -78,30 +87,16 @@ async fn engine_call(action:String,mut payload:Value,state:tauri::State<'_,Deskt
    let full=if p.is_absolute(){p}else{base.join(p)};
    if !full.is_dir(){missing.push("workdir");}
   }
-  return Ok(json!({"ready":missing.is_empty(),"missing":missing}));
- }
- // A file dialog must remain available while an old engine is starting.
- if action=="pick" {
-  return tauri::async_runtime::spawn_blocking(move||Engine::pick(&payload))
-   .await.map_err(|e|e.to_string())?;
- }
- // Checks must not start KataGo or take its engine mutex. A missing model is
- // a repairable configuration state, not a reason to block setup/file pickers.
- if action=="check_paths" {
-  let exe=std::env::current_exe().map_err(|e|e.to_string())?;
-  let base=exe.parent().ok_or("実行場所を取得できません")?;
-  let mut missing=Vec::new();
-  for key in ["exe","model","config"] {
-   if let Some(value)=payload[key].as_str().filter(|v|!v.trim().is_empty()) {
-    let p=PathBuf::from(value);
-    let full=if p.is_absolute(){p}else{base.join(p)};
-    if !full.is_file(){missing.push(key);}
-   }else if key!="config" {missing.push(key);}
-  }
-  if let Some(value)=payload["workdir"].as_str().filter(|v|!v.trim().is_empty()) {
-   let p=PathBuf::from(value);
-   let full=if p.is_absolute(){p}else{base.join(p)};
-   if !full.is_dir(){missing.push("workdir");}
+  if let Some(args)=payload["extraArgs"].as_array(){
+   let dir=payload["workdir"].as_str().filter(|s|!s.trim().is_empty()).map(|s|base.join(s))
+    .or_else(||payload["exe"].as_str().and_then(|s|base.join(s).parent().map(|p|p.to_path_buf())))
+    .unwrap_or_else(||base.to_path_buf());
+   for (i,arg) in args.iter().enumerate(){
+    if arg.as_str()==Some("-human-model"){
+     let model=args.get(i+1).and_then(Value::as_str).unwrap_or("");
+     if !model.contains('{')&&!dir.join(model).is_file(){missing.push("humanModel");break;}
+    }
+   }
   }
   return Ok(json!({"ready":missing.is_empty(),"missing":missing}));
  }
