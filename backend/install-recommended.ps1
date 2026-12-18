@@ -21,8 +21,16 @@ try {
   return
  }
  if($backend -eq 'detect'){
-  $gpu=@(); $cpu=''
-  try {$gpu=@(Get-CimInstance Win32_VideoController -OperationTimeoutSec 8 | ForEach-Object {$_.Name})}catch{}
+  $gpu=@(); $drivers=@(); $cpu=''; $os=''
+  try {
+   foreach($card in (Get-CimInstance Win32_VideoController -OperationTimeoutSec 8)){
+    if($card.Name){$gpu+=[string]$card.Name; $drivers+=[string]$card.DriverVersion}
+   }
+  }catch{}
+  try {
+   $win=Get-CimInstance Win32_OperatingSystem -OperationTimeoutSec 8
+   $os=($win.Caption+' '+$win.OSArchitecture+' (Build '+$win.BuildNumber+')')
+  }catch{}
   try {$cpu=(Get-CimInstance Win32_Processor -OperationTimeoutSec 8 | Select-Object -First 1).Name}catch{}
   $dll=@()
   foreach($dir in (@($base)+($env:Path -split ';'))){
@@ -31,7 +39,7 @@ try {
     $dll+=@(Get-ChildItem -LiteralPath $dir -Filter $pattern -File -ErrorAction SilentlyContinue | ForEach-Object {$_.Name})
    }
   }
-  Write-Output (@{gpu=$gpu;cpu=$cpu;avx2=($env:GOKS_AVX2 -eq '1');dll=@($dll|Sort-Object -Unique)}|ConvertTo-Json -Compress)
+  Write-Output (@{gpu=$gpu;drivers=$drivers;os=$os;cpu=$cpu;avx2=($env:GOKS_AVX2 -eq '1');dll=@($dll|Sort-Object -Unique)}|ConvertTo-Json -Compress)
   return
  }
  $packages=@{eigen='eigen';eigenavx2='eigenavx2';opencl='opencl';directml='onnx1.24.4-directml';openvino='onnx-openvino2026.2.1';gfx103X='rocm7.13-gfx103X';gfx110X='rocm7.13-gfx110X';gfx1151='rocm7.13-gfx1151';gfx120X='rocm7.13-gfx120X'}
