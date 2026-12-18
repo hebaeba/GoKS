@@ -2,12 +2,10 @@ const test=require('node:test'),assert=require('node:assert/strict');
 const V=require('../web/v12.js'),A=require('../web/analysis-core.js'),G=require('../web/gtp.js');
 const s={size:19,komi:6.5,sgf:'(;SZ[19]KM[6.5];B[pd];C[note](;W[dp];B[])(;W[dd];B[qq]))',path:[0,0,0,0],index:0};
 const opts={seconds:5,pvLength:1,focusNext:true};
-test('manual choices never call hardware detection during setup',()=>{
- const js=require('node:fs').readFileSync(require('node:path').join(__dirname,'../web/analysis.js'),'utf8');
- const install=js.slice(js.indexOf('async function installEngine'),js.indexOf('function clearSuggestions'));
- assert.match(install,/human\|\|selected\?\$\('setup-type'\).value:'eigen'/);
- assert.doesNotMatch(install,/detectHardware|GoKS12\.recommend/);
- assert.equal(Object.keys(V.names).length,9);
+test('auto selection by GPU family and CPU fallback',()=>{
+ for(const [name,key] of [['NVIDIA GeForce RTX 4080 SUPER','opencl'],['Radeon RX 6800','gfx103X'],['AMD Radeon RX 7900 XTX','gfx110X'],['AMD Radeon 780M','gfx110X'],['Radeon 8060S','gfx1151'],['AMD Radeon RX 9070','gfx120X'],['Intel(R) Arc(TM) Graphics','openvino'],['Intel UHD Graphics','directml'],['','eigenavx2']])assert.equal(V.recommend({gpu:[name],avx2:true}),key);
+ assert.equal(V.recommend({gpu:['Intel Arc','NVIDIA RTX']}),'opencl');
+ assert.equal(V.recommend({}),'eigen');
 });
 test('5 second test uses a rolling numeric median and rejects missing visits',()=>{
  assert.deepEqual(V.measure([],500),{samples:[100],median:null});
@@ -57,4 +55,31 @@ test('GTP session confirms human model and preserves identical focus position on
  }
  assert.equal(sent.filter(c=>c==='clear_board').length,2);
  assert.equal(sent.filter(c=>c==='kata-analyze').length,3);
+});
+test('two missing profiles clear old warning before checking, then a valid profile starts cleanly',async()=>{
+ const js=require('node:fs').readFileSync(require('node:path').join(__dirname,'../web/analysis.js'),'utf8');
+ const segment=js.slice(js.indexOf('function clearPreviousWarning()'),js.indexOf("window.addEventListener('workspace-layout',autoConnect)"));
+ const message=js.split('\n').find(line=>line.startsWith('function missingFileMessage('));
+ const elems={},$=id=>elems[id]??={};
+ const notices=[],checks=[],notes=[];
+ $('engine-profile').onchange=()=>{$('engine-name').value=$('engine-profile').value;};
+ const mock=Function('$','notices','checks','notes',`
+ const window={},native=()=>true,tx=j=>j,profiles=['A','B','C'].map(id=>({id,name:id})),available=true,installing=false,pendingCalls=0;
+ let ready=false,running=false,handshake=null,missingFileCheck={missing:[]},selectionSequence=0,profileSwitching=false;
+ const paths=()=>({exe:'same.exe'}),fileSignature=JSON.stringify,recordMissingFiles=(c,missing)=>missingFileCheck={missing};
+ const showSetupMessage=m=>notices.push(m),actionFeedback=()=>{},note=m=>notes.push(m),controls=()=>{},connect=async()=>{running=true};
+ const rawCall=async()=>{checks.push([notices.at(-1),notes.at(-1),missingFileCheck.missing.length]);return $('engine-profile').value==='C'?{ready:true}:{ready:false,missing:['exe']};};
+ ${message}
+ ${segment}
+ return startProfile;`)($,notices,checks,notes);
+ assert.equal(await mock('A'),false);assert.match(notices.at(-1),/【A】/);
+ assert.equal(await mock('B'),false);assert.match(notices.at(-1),/【B】/);
+ assert.equal(await mock('C'),true);assert.equal(notices.at(-1),'');
+ assert.deepEqual(checks.slice(1),[['','',0],['','',0]]);
+});
+test('PC information links GPU drivers to each card and recommends a backend',async()=>{
+ const js=require('node:fs').readFileSync(require('node:path').join(__dirname,'../web/analysis.js'),'utf8');
+ const code=js.slice(js.indexOf('let lastHardware='),js.indexOf('async function benchmark'));
+ const output={},detect=Function('GoKS12','$','rawCall','tx',code+';return detectHardware;')(V,()=>output,async()=>({os:'Windows 11',cpu:'CPU #1',gpu:['Intel Arc','NVIDIA RTX'],drivers:['123','456'],avx2:true}),j=>j);
+ await detect();assert.match(output.textContent,/推奨版　OpenCL/);assert.match(output.textContent,/Intel Arc.*123/);assert.match(output.textContent,/NVIDIA RTX.*456/);
 });
