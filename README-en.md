@@ -6,9 +6,9 @@ GoKifuStudio is a Windows PC application for editing Go game records, analyzing 
 
 ## GoKS-pre.1.2
 
-This Windows preview is for compatibility testing. Under Engine, click Show PC information, select a backend manually, then choose Set up selected engine. Setup installs KataGo v1.19.0 and a regular model. Check latest KataGo only queries GitHub.
+Under Engine, click Show PC information to see Windows, CPU, GPU, driver and backend details. Leave Automatic selected and click Set up suggested or selected engine. Confirm to install KataGo v1.19.0 and a model. Check latest KataGo only queries GitHub.
 
-Automatic hardware-based selection is planned for the stable release. The CPU shortcut always installs Eigen. Select Eigen AVX2 from the list. Human setup follows the same selector. Register CUDA and TensorRT manually. Detected DLL names do not guarantee compatibility.
+Automatic selection is experimental. Hardware names and CPU features do not guarantee compatibility or speed. You can also select manually. The CPU shortcut selects Eigen AVX2 when AVX2 and FMA are available, otherwise Eigen. Human setup uses the same selector. Register CUDA and TensorRT manually.
 
 After initial tuning, stop analysis and run Speed test three times. The estimate divides visits by five seconds on a fixed four-move 19×19 position. Restarting the engine resets the rolling three-run median. Use the same model and search settings. Report human-style results separately.
 
