@@ -11,12 +11,6 @@ if (Test-Path dist) { Remove-Item dist -Recurse -Force }
 New-Item -ItemType Directory dist | Out-Null
 Copy-Item src-tauri/target/release/kifu-editor.exe dist/GoKS.exe
 Copy-Item README.md, README-en.md, Manual.html, THIRD_PARTY_NOTICES.md dist -Force
-# The volunteer test guide is optional for a release build.
-if (Test-Path -LiteralPath 'TEST-v1.2.md' -PathType Leaf) {
-    Copy-Item -LiteralPath 'TEST-v1.2.md' -Destination dist -Force
-} else {
-    Write-Warning 'TEST-v1.2.md is missing. Packaging GoKS without the test guide.'
-}
 Copy-Item web/LICENSE.txt dist/LICENSE.txt -Force
 Copy-Item web/licenses.html, web/licenses-en.html dist -Force
 Copy-Item web/licenses dist/licenses -Recurse -Force
