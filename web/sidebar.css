@@ -221,3 +221,10 @@ html body.sidebar-layout:not(.simple-mode) .workspace{
 
 /* Update122: no redundant folder chooser or decorative status paragraphs. */
 #engine-folder[hidden],#engine-profile-message[hidden],#engine-platform[hidden],#engine-action-feedback[hidden],#engine-install-status[hidden],#engine-notice-message[hidden]{display:none!important}
+/* GoKS 1.2 */
+#setup-device,#model-tools,#focus-panel{padding:8px 0;border-bottom:1px solid #b9cfc6;margin-bottom:8px;overflow-wrap:anywhere}
+#setup-device button,#model-tools button,#focus-panel button,#setup-type{margin:3px 0;max-width:100%}
+#focus-moves{color:#8031ad}
+#focus-pick[aria-pressed=true]{background:#704494;color:white}
+#focus-panel label,#analysis-batch>label{display:block;margin:6px 0}
+#focus-panel summary{cursor:pointer;font-weight:600}

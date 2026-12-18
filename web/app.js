@@ -671,7 +671,7 @@
         analysisPreview=null;infoTarget=null;
       },'白黒を反転しました。対局者・コミ・結果も入れ替えました。');
     },
-    rotateBoard,displayPoint,getCoordinates(){return showCoordinates;},setCoordinates(value){showCoordinates=!!value;try{localStorage.setItem("kifu-coordinates",showCoordinates?"on":"off");}catch{}analysisPreview=null;draw();invalidateGif();window.dispatchEvent(new Event("kifu-board-view"));},getRotation(){return boardRotation;},
+    pointAt,rotateBoard,displayPoint,getCoordinates(){return showCoordinates;},setCoordinates(value){showCoordinates=!!value;try{localStorage.setItem("kifu-coordinates",showCoordinates?"on":"off");}catch{}analysisPreview=null;draw();invalidateGif();window.dispatchEvent(new Event("kifu-board-view"));},getRotation(){return boardRotation;},
     importFile,nativeDrag,
     async nativeDrop(payload){
       nativeDrag('drop');

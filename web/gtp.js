@@ -83,8 +83,7 @@ function positionCommands(q,capabilities=null,legacyRules=null){
   else throw Error('このKataGoには配置石を再現するためのGTP命令がありません。新しいKataGoをご利用ください。');
  }
  for(const s of q.moves||[])out.push('play '+color(s[0])+' '+point(s[1]));
- // Start every request with an empty search cache, so changing the time/region never reuses old visits.
- if(supports('clear_cache'))out.push('clear_cache');return out;
+ if(!q.reuseCache&&supports('clear_cache'))out.push('clear_cache');return out;
 }
 function analyzeCommand(q,capabilities=null){
  if(capabilities&&!capabilities.has('kata-set-rules')&&q.allowMoves?.length)throw Error('KataGo v1.2では網掛け領域内だけの解析に対応していません。チェックを外し、通常の局面解析を使用してください。');
@@ -95,11 +94,20 @@ function analyzeCommand(q,capabilities=null){
   const allowed=new Set(restriction.moves.map(p=>p.toUpperCase())),avoid=[];
   for(let y=0;y<q.boardYSize;y++)for(let x=0;x<q.boardXSize;x++){const p=vertex(x,y,q.boardYSize);if(!allowed.has(p))avoid.push(p);}
   if(avoid.length)cmd+=' avoid '+restriction.player+' '+avoid.join(',')+' 1000000';
- }return cmd;
+ }
+ if(q.focus?.length){
+  const moves=[...new Set(q.focus)];
+  for(const move of moves){
+   if(typeof move!=='string'||(move!=='pass'&&(!/^[A-HJ-Z][1-9]\d?$/.test(move)||'ABCDEFGHJKLMNOPQRSTUVWXYZ'.indexOf(move[0])>=q.boardXSize||Number(move.slice(1))>q.boardYSize)))throw Error('Invalid focus move');
+   if(q.allowMoves?.some(a=>a.player===turn&&!a.moves.includes(move)))throw Error('網掛け範囲外の重点着手です。');
+  }
+  cmd+=' focus '+moves.join(',')+' 0.5';
+ }
+ return cmd;
 }
 class Bridge{
  constructor(raw){this.availableCommands=null;this.legacyRules=null;this.kind='katago';this.raw=raw;this.seq=0;this.pending=new Map();this.events=[];this.queue=Promise.resolve();this.epoch=0;this.jobs=new Map();this.response=null;this.current=null;}
- reset(){this.epoch++;for(const p of this.pending.values()){clearTimeout(p.timeout);p.reject(Error('エンジンを停止しました'));}this.pending.clear();if(this.current)clearTimeout(this.current.timer);this.current=null;this.jobs.clear();this.response=null;this.events=[];this.queue=Promise.resolve();}
+ reset(){this.positionKey=null;this.epoch++;for(const p of this.pending.values()){clearTimeout(p.timeout);p.reject(Error('エンジンを停止しました'));}this.pending.clear();if(this.current)clearTimeout(this.current.timer);this.current=null;this.jobs.clear();this.response=null;this.events=[];this.queue=Promise.resolve();}
  commands(commands,stream=null){
   const lines=[],promises=[];
   for(const command of commands){const id=String(++this.seq);lines.push(id+' '+command);promises.push(new Promise((resolve,reject)=>{const p={id,command,resolve,reject,lines:[],stream};if(!/^kata-(?:genmove_analyze|search_analyze_cancellable)\s/.test(command)){p.timeout=setTimeout(()=>{this.pending.delete(id);reject(Error('GTP応答がありません：'+command.split(' ')[0]));},stream?3600000:600000);p.timeout.unref?.();}this.pending.set(id,p);}));}
@@ -132,12 +140,21 @@ class Bridge{
      const available=new Set(values[3].split(/\s+/));const missing=['kata-analyze','stop'].filter(x=>!available.has(x));
      this.availableCommands=available;
      if(values[0].trim()!=='2'||(this.kind==='katago'&&missing.length))throw Error('対応するKataGo GTPが必要です。不足する命令：'+missing.join('、'));
-     this.events.push({type:'result',data:{id:q.id,version:values[2],name:values[1],supportsAnalysis:this.kind==='katago'&&!missing.length,protocol:'GTP',commands:[...available]}});return;
+     let humanModel=null;
+     if(this.kind==='katago'&&available.has('kata-get-models')){
+      try{const [models]=await this.commands(['kata-get-models']);humanModel=JSON.parse(models).some(m=>m.usesHumanSLProfile===true);}catch{}
+     }
+     this.events.push({type:'result',data:{id:q.id,humanModel,version:values[2],name:values[1],supportsAnalysis:this.kind==='katago'&&!missing.length,protocol:'GTP',commands:[...available]}});return;
     }
     if(q.action)throw Error('未対応のGTP操作です：'+q.action);
     if(this.kind!=='katago')throw Error('このエンジンの解析には未対応です。');
     this.current=job;
-    await this.commands(positionCommands(q,this.availableCommands,this.legacyRules));if(epoch!==this.epoch||job.cancelled)return;
+    const commands=positionCommands(q,this.availableCommands,this.legacyRules),key=JSON.stringify(commands);
+    if(!q.reuseCache||this.positionKey!==key){
+     this.positionKey=null;await this.commands(commands);
+     if(epoch===this.epoch&&q.reuseCache)this.positionKey=key;
+    }
+    if(epoch!==this.epoch||job.cancelled)return;
     await this.commands([analyzeCommand(q,this.availableCommands)],job);
     if(epoch!==this.epoch)return;
     this.events.push({type:'result',data:job.last?{id:q.id,...job.last,isDuringSearch:false}:{id:q.id,isDuringSearch:false,error:job.cancelled?'解析を停止しました':'解析結果を取得できませんでした。１局面の時間を長くしてください。'}});

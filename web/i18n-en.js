@@ -1450,3 +1450,25 @@ Object.assign(window.KifuEnglish,{
   "8段": "8 dan",
   "9段": "9 dan"
 });
+
+Object.assign(window.KifuEnglish,{
+  "現代（AI普及後）": "Modern",
+  "AI普及前": "Pre-AI (2016)",
+  "人間型AIの棋風": "Human-style AI era",
+  "網掛け範囲外の重点着手です。": "The focused move is outside the shaded region.",
+  "重点解析": "Focus analysis",
+  "盤上で指定": "Pick moves",
+  "指定を全消去": "Clear focus",
+  "指定を終了": "Done",
+  "KataGo v1.19以降を起動してください。": "Start KataGo v1.19 or later.",
+  "空点を再クリックで解除。指定手全体に50％を配分します。": "Click again to remove. Focused moves share 50% of the search.",
+  "本譜の次の手を重点解析（選択中の変化を含む）": "Focus on the next move along the selected line",
+  "PC性能を確認": "Detect hardware",
+  "自動選択": "Automatic",
+  "推奨・選択版をセットアップ": "Set up suggested or selected engine",
+  "速度測定（5秒）": "Speed test (5 s)",
+  "KataGo最新版を確認": "Check latest KataGo",
+  "エンジンを展開できませんでした。手動セットアップをご利用ください。": "Extraction failed. Please use manual setup."
+});
+
+window.KifuEnglish['本譜の次の手も重点解析']='Also focus on the next recorded move';

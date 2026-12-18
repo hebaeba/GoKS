@@ -63,6 +63,12 @@ function plan(snapshot,rules,visits,all){
  if(all&&positions.some(p=>p.reset))throw Error('途中で配置石・手番を変更した棋譜の全局解析には未対応です。現在局面は配置図として解析できます。');
  if(seconds!==null)for(const p of chosen){p.request.maxVisits=1000000000;p.request.overrideSettings={maxTime:infinite?1e20:seconds,maxPlayouts:1000000000};p.request.reportDuringSearchEvery=infinite?0.5:Math.max(0.1,Math.min(1,seconds/2));}
  if(options?.region){const points=validateRegion(options.region,snapshot.size);if(all)throw Error('領域制限は現在局面の解析に使用してください。');if(!points.some(p=>state.board[p]))throw Error('網掛け領域内に解析対象の石がありません。');const moves=points.map(p=>gtp(p,snapshot.size)).concat('pass');for(const p of chosen)p.request.allowMoves=['B','W'].map(player=>({player,moves: moves.slice(),untilDepth:1000000}));}
+ if(all&&options?.focusNext){
+  for(let i=0;i+1<chosen.length;i++){
+   const p=chosen[i],next=chosen[i+1].request.moves.at(-1);
+   if(next&&next[0]===p.turn)p.request.focus=[next[1]];
+  }
+ }
  return chosen;
 }
 function normalizedResult(data,size){

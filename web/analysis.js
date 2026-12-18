@@ -45,6 +45,118 @@ const overlay=document.createElementNS('http://www.w3.org/2000/svg','svg');overl
 let running=false,ready=false,polling=false,session=null,results=new Map(),active=null,engineMeta=null,handshake=null,selectedCandidate=0,logs=[],timer=null,unsaved=false,pendingCalls=0,lastRu=null,previewLine=null;
 // Must exist before restoring a saved profile: the restore path calls controls().
 let estimateJob=null,estimateSerial=0;
+const focusPoints=new Set();
+let picking=false,focusKey='',rings,hardware=null;
+const tx=(ja,en)=>document.documentElement.lang==='en'?en:ja;
+function focusMoves(s){
+ const region=scopePoints(s),points=new Set(focusPoints);
+ if($('focus-actual')?.checked){
+  const {state,next}=A.positionAt(s);
+  if(next&&next.color===(state.turn===1?'B':'W'))points.add(A.point(next.move,s.size));
+ }
+ return [...points].filter(p=>p===null||!region||region.includes(p)).map(p=>A.gtp(p,s.size));
+}
+function drawFocus(){
+ if(!rings)return;
+ rings.replaceChildren();
+ const s=snap();if(!s)return;
+ const key=JSON.stringify([s.index,A.identity(s)]);
+ if(focusKey!==key){focusPoints.clear();focusKey=key;picking=false;}
+ const {extent,start,gap}=s.geometry;
+ rings.setAttribute('viewBox','0 0 '+extent+' '+extent);
+ let moves;try{moves=focusMoves(s);}catch(e){picking=false;moves=[];}
+ for(const move of moves){
+  const p=A.point(move,s.size);if(p===null)continue;
+  const circle=document.createElementNS(rings.namespaceURI,'circle'),d=api.displayPoint(p);
+  for(const [attr,value] of Object.entries({cx:start+d%s.size*gap,cy:start+Math.floor(d/s.size)*gap,r:gap*.48,fill:'none',stroke:'#9935cd','stroke-width':gap*.09}))circle.setAttribute(attr,value);
+  rings.append(circle);
+ }
+ $('focus-moves').textContent=moves.join(' · ');
+ $('focus-pick').textContent=picking?tx('指定を終了','Done'):tx('盤上で指定','Pick moves');
+ $('focus-pick').setAttribute('aria-pressed',String(picking));
+}
+function syncExtras(){
+ if(!rings)return;
+ for(const id of ['setup-gpu','detect-pc','setup-type','check-release'])$(id).disabled=installing;
+ const ok=ready&&GoKS12.supports(engineMeta?.version)&&analysisAllowed();
+ const busy=!!pausedBatch||!!active&&!live||!!estimateJob;
+ $('focus-actual').disabled=$('focus-pick').disabled=$('focus-next').disabled=!ok||busy;
+ $('focus-help').hidden=ok;
+ if((!ok||busy||pane.hidden)&&picking){picking=false;drawFocus();}
+ if(!ok&&(focusPoints.size||$('focus-actual').checked)){
+  $('focus-actual').checked=false;focusPoints.clear();drawFocus();
+ }
+ $('engine-speed').disabled=!ready||busy||live||!analysisAllowed();
+ const msg=!ready?'':engineMeta.humanModel===true?tx('人間型モデルあり','Human model loaded'):engineMeta.humanModel===false?tx('人間型モデルなし','No human model'):tx('人間型モデル確認不可','Human model unknown');
+ const label=ready?engineMeta.version+' ／ '+msg:'';
+ if($('engine-model-check').textContent!==label)$('engine-model-check').textContent=label;
+}
+async function detectHardware(){
+ const h=await rawCall('install_recommended',{backend:'detect'});
+ if(!Array.isArray(h?.gpu))throw Error(tx('機器を検出できませんでした。','Detection failed.'));
+ hardware=h;
+ $('engine-hardware').textContent=[h.cpu,h.avx2?'AVX2 + FMA':'Eigen',...h.gpu,'DLL (GoKS / PATH) '+(h.dll.join(', ')||'—'),tx('推奨 ','Suggested ')+GoKS12.names[GoKS12.recommend(h)]].filter(Boolean).join(' ／ ');
+ return h;
+}
+async function benchmark(){
+ const out=$('engine-rate');
+ if($('engine-speed').disabled)return;
+ out.textContent=tx('測定中…','Testing…');
+ try{
+  const q=A.plan({size:19,sgf:'(;GM[1]SZ[19]KM[6.5];B[pd];W[dp];B[pq];W[dd])',path:[0,0,0,0],index:4,komi:6.5},'japanese',{seconds:5,pvLength:1},false)[0].request;
+  q.id=uid();
+  const data=await new Promise((resolve,reject)=>{
+   const job={id:q.id,resolve,reject,speed:true};
+   job.timeout=setTimeout(()=>{if(estimateJob===job)stopEstimate().catch(()=>{});},90000);
+   estimateJob=job;controls();
+   call('send',q).catch(e=>{if(estimateJob===job){clearTimeout(job.timeout);estimateJob=null;reject(e);}});
+  });
+  out.textContent=startupName+' ／ '+Math.round(data.rootInfo.visits/5).toLocaleString()+' visits/s (5 s)';
+ }catch(e){out.textContent=e.message;}finally{controls();}
+}
+document.addEventListener('DOMContentLoaded',()=>{
+ $('candidate-settings').insertAdjacentHTML('beforebegin','<details id="focus-panel"><summary>重点解析</summary><div><label><input type="checkbox" id="focus-actual">本譜の次の手も重点解析</label></div><div><button id="focus-pick">盤上で指定</button> <button id="focus-clear">指定を全消去</button> <strong id="focus-moves"></strong></div><p id="focus-help">KataGo v1.19以降を起動してください。</p><small>空点を再クリックで解除。指定手全体に50％を配分します。</small></details>');
+ $('analysis-batch').insertAdjacentHTML('afterbegin','<label><input type="checkbox" id="focus-next">本譜の次の手を重点解析（選択中の変化を含む）</label>');
+ $('engine-folder-tools').insertAdjacentHTML('afterbegin','<div id="setup-device"><button id="detect-pc">PC性能を確認</button> <select id="setup-type" aria-label="Backend"><option value="auto">自動選択</option></select> <button id="setup-gpu">推奨・選択版をセットアップ</button><div id="engine-hardware"></div><button id="check-release">KataGo最新版を確認</button> <output id="release-result"></output></div><div id="model-tools"><span id="engine-model-check"></span> <button id="engine-speed">速度測定（5秒）</button> <output id="engine-rate"></output></div>');
+ $('setup-device').hidden=!native()||!!window.KifuRemote;
+ for(const [key,title] of Object.entries(GoKS12.names))$('setup-type').append(new Option(title,key));
+ $('detect-pc').onclick=async()=>{try{await detectHardware();}catch(e){showSetupMessage(e.message);}};
+ $('setup-gpu').onclick=()=>installEngine(false,true);
+ $('check-release').onclick=async()=>{
+  try{
+   const result=await rawCall('install_recommended',{backend:'latest'});
+   if(!result?.tag)throw Error(tx('確認できませんでした。','Check failed.'));
+   $('release-result').textContent='GitHub '+result.tag+' ／ Setup v1.19.0';
+  }catch(e){$('release-result').textContent=e.message;}
+ };
+ $('engine-speed').onclick=benchmark;
+ rings=document.createElementNS('http://www.w3.org/2000/svg','svg');
+ rings.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:8';
+ hoverBoard.append(rings);
+ $('focus-pick').onclick=()=>{clearPreview();picking=!picking;drawFocus();};
+ $('focus-actual').onchange=()=>{drawFocus();scheduleLive(true);};
+ $('focus-clear').onclick=()=>{$('focus-actual').checked=false;picking=false;focusPoints.clear();drawFocus();scheduleLive(true);};
+ $('focus-panel').ontoggle=()=>{if(!$('focus-panel').open){picking=false;drawFocus();}};
+ for(const type of ['pointerdown','mousedown','pointerup','click','dblclick'])hoverBoard.addEventListener(type,e=>{
+  if(!picking||pane.hidden)return;
+  e.stopImmediatePropagation();e.preventDefault();
+  if(type!=='click')return;
+  const s=snap(),p=api.pointAt(e);if(!s||p===null)return;
+  try{
+   if(focusPoints.has(p))focusPoints.delete(p);
+   else{
+    if(scopePoints(s)&&!scopePoints(s).includes(p))throw Error(tx('網掛けの範囲外です。','Outside region.'));
+    GoRules.play(A.positionAt(s).state,p);focusPoints.add(p);
+   }
+   drawFocus();scheduleLive(true);
+  }catch(err){$('focus-moves').textContent=err.message;}
+ },true);
+ $('analysis-region').addEventListener('change',drawFocus);
+ window.addEventListener('kifu-board-view',drawFocus);
+ new MutationObserver(()=>{if(pane.hidden){picking=false;rings.style.display='none';}else{rings.style.display='';drawFocus();}}).observe(pane,{attributes:true,attributeFilter:['hidden']});
+ drawFocus();syncExtras();
+});
+
 let pausedBatch=null,batchTransition=false;
 let stopping=null,live=false,liveTarget='',followVersion=0,followTimer=null,followQueue=Promise.resolve();
 let engineEpoch=0,dismissedRunEpoch=-1,runningConfig=null;
@@ -70,10 +182,10 @@ function lastEngineId(){try{return localStorage.getItem(lastEngineKey)||'';}catc
 function rememberEngine(id){if(!id)return;try{localStorage.setItem(lastEngineKey,id);}catch{}}
 function startupId(){try{return localStorage.getItem(startupKey)||'';}catch{return '';}}
 let missingFileCheck={signature:'',missing:[]};
-function fileSignature(config){return JSON.stringify(['exe','model','config','workdir'].map(k=>config[k]||''));}
+function fileSignature(config){return JSON.stringify(['exe','model','config','workdir','extraArgs'].map(k=>config[k]||''));}
 function missingFiles(){return missingFileCheck.signature===fileSignature(paths())?missingFileCheck.missing:[];}
 function recordMissingFiles(config,missing){missingFileCheck={signature:fileSignature(config),missing:missing||[]};controls();}
-function missingFileMessage(missing){const names={exe:'KataGoの実行ファイル',model:'モデルファイル',config:'GTP設定ファイル',workdir:'作業フォルダー'};return missing.map(k=>names[k]||k).join('・')+'が見つかりません。自動セットアップで修復するか、エンジンリストの「参照」でファイルを指定し直してください。';}
+function missingFileMessage(missing){const names={humanModel:tx('人間型専用モデル','Human model'),exe:'KataGoの実行ファイル',model:'モデルファイル',config:'GTP設定ファイル',workdir:'作業フォルダー'};return missing.map(k=>names[k]||k).join('・')+'が見つかりません。自動セットアップで修復するか、エンジンリストの「参照」でファイルを指定し直してください。';}
 // Registered names are editable: reinstallation must identify the engine by path, not by name.
 function engineLocation(path){return String(path||'').trim().replace(/^"|"$/g,'').replace(/\\/g,'/').replace(/\/+/g,'/').replace(/^\.\//,'').toLowerCase();}
 function installedProfileFor(exe){const target=engineLocation(exe),tail=target.match(/(?:^|\/)katago\/(?:katago|katago-eigen)\.exe$/)?.[0];return profiles.find(p=>{const saved=engineLocation(p.exe);return saved===target||(tail&&saved.endsWith(tail));});}
@@ -157,26 +269,34 @@ $('engine-cpu').title='エンジンは囲碁を解析するAIプログラムで�
 $('engine-network').title='モデルはKataGoが学習した知識を収めたファイルで、解析に必要です。';
 $('engine-install').onclick=()=>installEngine(false);
 $('engine-install-human').onclick=()=>installEngine(true);
-async function installEngine(human){
+async function installEngine(human,selected=false){
  if(installing){showSetupMessage('既にセットアップ中です。');return;}
  if(!native()){showSetupMessage('自動セットアップはWindows版GoKSで利用できます。');return;}
  if(pendingCalls||running||handshake){showSetupMessage('エンジンが動作中です。上部右の「終了」で停止してから、セットアップしてください。');return;}
- const answer=await KifuDialogs.confirm(human?'人間型エンジンとモデルを取得して登録します。既存の katago-human フォルダーはバックアップして置き換えます。続けますか？':'CPU版エンジンとモデルを取得します。katagoフォルダーが既にある場合は、新しい内容に置き換え、以前のフォルダーはバックアップとして保存します。続けますか？',{accept:'セットアップ'});
+ let backend='eigen';
+ try{
+  const h=hardware||await detectHardware();
+  const choice=$('setup-type').value;
+  backend=human||selected?(choice==='auto'?GoKS12.recommend(h):choice):(h.avx2?'eigenavx2':'eigen');
+  if(backend==='eigenavx2'&&!h.avx2)throw Error('AVX2 / FMA');
+ }catch(e){if(human||selected){showSetupMessage(e.message);return;}}
+ const label=(human?tx('人間型 ','Human '):'')+'KataGo 1.19.0 '+GoKS12.names[backend];
+ const answer=await KifuDialogs.confirm(label+' ／ '+tx('モデルも取得します。同じ版の同じ種類を再設定する場合は旧フォルダーをバックアップします。続けますか？','Download engine and model? Reinstalling this variant backs up the previous directory.'),{accept:'セットアップ'});
  if(!answer){showSetupMessage('セットアップを中止しました。');return;}
  installing=true;pendingCalls++;controls();installProgress('KataGoをダウンロード中',0);
  let ticker=null,checking=false;
  const check=async()=>{if(checking)return;checking=true;try{const status=await rawCall('install_status');if(status?.running&&typeof status.percent==='number')installProgress(status.stage||'セットアップ中',status.percent);}catch{}finally{checking=false;}};
  try{
   ticker=setInterval(check,250);
-  const r=await rawCall('install_recommended',{human});
-  if(!r?.exe){installBar().hidden=true;showSetupMessage(({exists:'katagoフォルダーが既にあります。自動セットアップをやり直すか、エンジンリストの「参照」で指定してください。',write:'保存できません。GoKSをユーザーが書き込めるフォルダーに置いてください。',download:'ダウンロードできませんでした。接続を確認するか、手動で入手してください。',verify:'配布ファイルの照合に失敗しました。インストールは行いませんでした。',extract:'CPU版を展開できませんでした。手動セットアップをご利用ください。'})[r?.error]||'セットアップできませんでした。');return;}
+  const r=await rawCall('install_recommended',{human,backend});
+  if(!r?.exe){installBar().hidden=true;showSetupMessage(({exists:'katagoフォルダーが既にあります。自動セットアップをやり直すか、エンジンリストの「参照」で指定してください。',write:'保存できません。GoKSをユーザーが書き込めるフォルダーに置いてください。',download:'ダウンロードできませんでした。接続を確認するか、手動で入手してください。',verify:'配布ファイルの照合に失敗しました。インストールは行いませんでした。',extract:'エンジンを展開できませんでした。手動セットアップをご利用ください。'})[r?.error]||'セットアップできませんでした。');return;}
   const existing=installedProfileFor(r.exe);
   // Reuse the registered profile even if it was renamed to another version.
   $('engine-profile').value=existing?.id||'';
   for(const k of ['exe','model','config','workdir'])writePath(k,r[k]||'');
   $('engine-extraArgs').value=(r.extraArgs||[]).join('\n');
   if(existing){$('engine-name').value=existing.name;}
-  else {const base=human?'人間型KataGo':'KataGo Eigen 1.18.1';let name=base,ordinal=2;while(profiles.some(p=>p.name===name)){name=base+' ('+ordinal+++')';}$('engine-name').value=name;}
+  else {const base=label;let name=base,ordinal=2;while(profiles.some(p=>p.name===name)){name=base+' ('+ordinal+++')';}$('engine-name').value=name;}
   recordMissingFiles(paths(),[]);
   if(!saveProfile()){installBar().hidden=true;showSetupMessage('配置は完了しましたが、登録を保存できませんでした。エンジンリストで登録してください。');return;}
   installProgress('エンジンを登録中',100);
@@ -244,6 +364,7 @@ function scopePoints(s=snap()){return $('analysis-region').checked&&s?A.regionPo
 function matches(){const s=snap();return session&&s&&A.identity(s)===A.identity(session.snapshot)&&$('analysis-rules').value===session.rules&&JSON.stringify(scopePoints(s))===JSON.stringify(session.region||null);}
 function analysisAllowed(){return running?engineMeta?.supportsAnalysis!==false:!!window.KifuRemote||configuredEngine()&&paths().kind==='katago'&&!missingFiles().length;}
 function controls(){
+ syncExtras();
  syncEngineStatus();
  const quick=$('engine-quick');if(quick){quick.textContent=running?'終了':'起動';quick.disabled=!available||pendingCalls>0||(!running&&(!configuredEngine()||missingFiles().length));quick.title=running?'解析を停止し、エンジンを終了します':'選択中のエンジンを起動します';}
  syncSummary();
@@ -300,6 +421,7 @@ function bindCandidate(element,m,s,i){
 let boardHover=null,boardTargets=[],hoveredMove=null;
 const hoverBoard=document.querySelector('.canvas-wrap');
 function showBoardHover(){
+ if(picking)return;
  if(!boardHover||document.querySelector('dialog[open]')||document.body.classList.contains('scoring-mode'))return;
  const rect=overlay.getBoundingClientRect(),box=overlay.viewBox.baseVal;if(!rect.width||!box.width)return;
  const x=(boardHover.x-rect.left)*box.width/rect.width,y=(boardHover.y-rect.top)*box.height/rect.height;
@@ -378,14 +500,16 @@ async function connect(){if(running||handshake)return;actionFeedback('選択中�
  try{localStorage.setItem('kifu-engine-paths-v1',JSON.stringify(config));}catch{}startupAt=Date.now();startupName=window.KifuRemote?'PCのエンジン':$('engine-name').value.trim()||config.exe.split(/[\\/]/).pop();actionFeedback('「'+startupName+'」を起動しています。');engineState('starting','エンジン接続中…','モデルを読み込み、準備しています。CUDA・TensorRT等の初回起動ではチューニングに数分以上かかる場合があります。しばらくお待ちください。');if($('engine-notice').getClientRects().length)$('engine-notice').scrollIntoView({block:'nearest',behavior:'auto'});const r=await call('start',{...config,initialRules:$('analysis-rules').value});runningConfig={...config,name:startupName};$('engine-active-name').title='実行ファイル：'+config.exe+'\nモデル：'+config.model+'\n設定：'+(config.config||'標準設定');if($('engine-running-files'))$('engine-running-files').textContent=$('engine-active-name').title;running=true;ready=false;timer??=setInterval(poll,50);engineMeta=r.meta;if(window.KifuRemote)startupName=r.meta?.engine||'PCのエンジン';handshake={id:uid(),time:Date.now()};await call('send',{id:handshake.id,action:'query_version'});note('');timer??=setInterval(poll,50);}catch(e){log(e.message);engineError(e.message);}finally{pendingCalls--;controls();}}
 async function disconnect(){pausedBatch=null;estimateSerial++;if(estimateJob){const job=estimateJob;estimateJob=null;clearTimeout(job.timeout);job.reject(Error('推定を停止しました。'));}stopBatchProgress();engineEpoch++;pendingCalls++;controls();requestedScope=null;endLive();clearPreview();stopping=null;active=null;handshake=null;try{await call('stop');}catch(e){log(e.message);}running=ready=false;runningConfig=null;$('engine-active-name').removeAttribute('title');if($('engine-running-files'))$('engine-running-files').textContent='エンジンは停止しています。';pendingCalls--;note('');engineState('idle','エンジン停止中','上部のエンジン名から選んで起動するか、右の「起動」を押してください。');controls();}
 async function poll(){startingStatus();if(polling)return;polling=true;const epoch=engineEpoch;try{const r=await call('poll');if(epoch!==engineEpoch)return;for(const l of r.logs||[])log(l);for(const event of r.events||[]){if(event.type==='log'){log(event.message);continue;}if(event.type==='exit'){log(event.message);ready=false;if(dismissedRunEpoch!==epoch)engineError(event.message);endLive();active=null;continue;}if(event.type!=='result')continue;const data=event.data;
-if(estimateJob&&data.id===estimateJob.id){const job=estimateJob;if(data.ownership){job.last=data;job.onResult?.(data);}if(data.error||data.isDuringSearch===false){estimateJob=null;clearTimeout(job.timeout);data.error?job.reject(Error(data.error)):job.last?job.resolve(job.last):job.reject(Error('領域の推定結果を取得できませんでした。'));}continue;}
-if(handshake&&data.id===handshake.id){if(data.error){log(data.error);if(dismissedRunEpoch!==epoch)engineError(data.error);handshake=null;continue;}if(data.version){actionFeedback('「'+startupName+'」に接続しました。');engineMeta={...engineMeta,version:data.version,supportsAnalysis:data.supportsAnalysis!==false};ready=true;handshake=null;rememberEngine($('engine-profile').value);engineState('ready',engineMeta.supportsAnalysis?'起動完了・解析できます':'GTP接続完了（解析未対応）',startupName+' ／ '+data.version);if(!engineMeta.supportsAnalysis)note('GTP接続を確認しました。このエンジンの解析・対局にはまだ対応していません。');if($('engine-notice').getClientRects().length)$('engine-notice').scrollIntoView({block:'nearest',behavior:'auto'});$('engine-error').hidden=true;note(engineMeta.supportsAnalysis?'':'GTP接続を確認しました。このエンジンの解析・対局にはまだ対応していません。');if(requestedScope&&engineMeta.supportsAnalysis){const scope=requestedScope;requestedScope=null;setTimeout(async ()=>scope==='all'?(await analyze(true)):(await toggleLive()),0);}}continue;}
+if(estimateJob&&data.id===estimateJob.id){const job=estimateJob;if(data.ownership||(job.speed&&data.rootInfo)){job.last=data;job.onResult?.(data);}if(data.error||data.isDuringSearch===false){estimateJob=null;clearTimeout(job.timeout);data.error?job.reject(Error(data.error)):job.last?job.resolve(job.last):job.reject(Error('領域の推定結果を取得できませんでした。'));}continue;}
+if(handshake&&data.id===handshake.id){if(data.error){log(data.error);if(dismissedRunEpoch!==epoch)engineError(data.error);handshake=null;continue;}if(data.version){actionFeedback('「'+startupName+'」に接続しました。');engineMeta={...engineMeta,version:data.version,humanModel:data.humanModel,supportsAnalysis:data.supportsAnalysis!==false};ready=true;handshake=null;rememberEngine($('engine-profile').value);engineState('ready',engineMeta.supportsAnalysis?'起動完了・解析できます':'GTP接続完了（解析未対応）',startupName+' ／ '+data.version);if(!engineMeta.supportsAnalysis)note('GTP接続を確認しました。このエンジンの解析・対局にはまだ対応していません。');if($('engine-notice').getClientRects().length)$('engine-notice').scrollIntoView({block:'nearest',behavior:'auto'});$('engine-error').hidden=true;note(engineMeta.supportsAnalysis?'':'GTP接続を確認しました。このエンジンの解析・対局にはまだ対応していません。');if(requestedScope&&engineMeta.supportsAnalysis){const scope=requestedScope;requestedScope=null;setTimeout(async ()=>scope==='all'?(await analyze(true)):(await toggleLive()),0);}}continue;}
 if(stopping&&data.id===stopping.id){if(data.rootInfo){const item=stopping.plan[stopping.cursor];results.set(item.index,{index:item.index,move:item.move,turn:item.turn,reset:item.reset,result:A.normalizedResult(data,session.snapshot.size),queryId:data.id,seconds:stopping.seconds,time:new Date().toISOString()});unsaved=true;renderResult();renderGraph();}if(data.isDuringSearch===false)stopping=null;continue;}if(!active||data.id!==active.id)continue;if(data.isDuringSearch===false&&!data.rootInfo&&!data.error)data.error='解析結果を取得できませんでした。１局面の時間を長くしてください。';if(data.error){stopBatchProgress();note('解析エラー：'+data.error);log(JSON.stringify(data));endLive();active=null;continue;}if(data.warning){log('注意：'+data.warning);note('KataGoの注意：'+data.warning);}if(data.rootInfo){const item=active.plan[active.cursor],result=A.normalizedResult(data,session.snapshot.size);results.set(item.index,{index:item.index,move:item.move,turn:item.turn,reset:item.reset,result,queryId:data.id,seconds:active.seconds,time:new Date().toISOString()});unsaved=true;renderResult();renderGraph();}
 if(data.isDuringSearch===false&&data.rootInfo){active.cursor++;$('analysis-progress').value=active.cursor;if(active.cursor<active.plan.length){progressText();await sendNext();}else{if(session?.analysisRun?.scope==='all')batchProgress('complete',active.plan.length,active.plan.length);note((live?'連続解析：次の着手・手順移動を待っています。 ':'解析完了：')+active.plan.length+'局面 ／ '+((Date.now()-active.started)/1000).toFixed(1)+'秒。結果を保存できます。');active=null;renderGraph();if(live)scheduleLive(true);}}
 }
 if(active)progressText();running=r.running;if(!running){pausedBatch=null;stopBatchProgress();ready=false;endLive();active=null;handshake=null;if(startupPhase!=='error'){note('');engineState('idle','エンジン停止中','上部のエンジン名から選んで起動してください。');}clearInterval(timer);timer=null;}if(handshake&&Date.now()-handshake.time>180000){note('モデル読込みが続いています。接続ログを確認してください。中止するには「エンジン終了」を押してください。');handshake.time=Date.now();}controls();}catch(e){log(e.message);ready=false;if(dismissedRunEpoch!==epoch)engineError('接続エラー：'+e.message);endLive();active=null;controls();}finally{polling=false;}}
 async function sendNext(){if(!active)return;active.id=uid();await call('send',{id:active.id,...active.plan[active.cursor].request});}
-async function analyze(all,following=false){if(!ready||!analysisAllowed()||active||pendingCalls>0)return;pausedBatch=null;stopping=null;try{const snapshot=api.analysisSnapshot(),rules=$('analysis-rules').value,infinite=!all&&!window.KifuRemote,seconds=infinite?null:!all?60:Number($('analysis-seconds').value==='custom'?$('analysis-custom').value:$('analysis-seconds').value),pvLength=Number($('analysis-pv-length').value),region=scopePoints(snapshot);if(engineMeta?.legacy&&region?.length)throw Error('KataGo v1.2では網掛け領域内だけの解析に対応していません。チェックを外し、通常の局面解析を使用してください。');const plan=A.plan(snapshot,rules,{seconds,infinite,pvLength,region},all);const same=session&&JSON.stringify(region)===JSON.stringify(session.region||null)&&A.identity(snapshot)===A.identity(session.snapshot)&&rules===session.rules&&JSON.stringify(engineMeta)===JSON.stringify(session.engine);if(!same){if(!following&&unsaved&&results.size&&!(await KifuDialogs.confirm('保存していない解析結果を、新しい解析で置き換えますか？',{accept:'解析を開始'})))return;results=following&&session&&JSON.stringify(region)===JSON.stringify(session.region||null)&&rules===session.rules&&JSON.stringify(engineMeta)===JSON.stringify(session.engine)?A.rebaseResults(session.snapshot,snapshot,results):new Map();session={snapshot,rules,region,engine:engineMeta,created:new Date().toISOString()};unsaved=results.size>0;}if(all)results=new Map();session.analysisRun={scope:following?"live":all?"all":"current",seconds,infinite,pvLength,started:new Date().toISOString()};session.timing={mode:infinite?"infinite":"seconds",seconds,pvLength};clearPreview();active={snapshot,plan,index:snapshot.index,cursor:0,id:null,seconds,infinite,started:Date.now()};selectedCandidate=0;$('analysis-progress').hidden=infinite;$('analysis-progress').max=plan.length;$('analysis-progress').value=0;note(region?'領域制限中：'+region.length+'交点とパス。評価値は全局の評価です。':plan[0].reset?'配置図として解析します。配置変更以前のコウ履歴・アゲハマは解析に含まれません。':'');if(engineMeta?.legacy&&plan[0].request.initialStones?.length)log('旧版KataGo：配置図を擬似着手で再現します。元の着手履歴・コウ履歴・アゲハマは再現されず、評価が異なる場合があります。');controls();displayState();if(all){if($('batch-disclosure'))$('batch-disclosure').open=true;$('candidate-list').open=false;batchProgress('running',0,plan.length);$('analysis-batch').scrollIntoView({block:'start',behavior:'smooth'});}else{$('batch-progress').hidden=true;}await sendNext();}catch(e){stopBatchProgress();active=null;endLive();note(e.message);controls();}}
+async function analyze(all,following=false){if(!ready||!analysisAllowed()||active||estimateJob||pendingCalls>0)return;pausedBatch=null;stopping=null;try{const snapshot=api.analysisSnapshot(),rules=$('analysis-rules').value,infinite=!all&&!window.KifuRemote,seconds=infinite?null:!all?60:Number($('analysis-seconds').value==='custom'?$('analysis-custom').value:$('analysis-seconds').value),pvLength=Number($('analysis-pv-length').value),region=scopePoints(snapshot);if(engineMeta?.legacy&&region?.length)throw Error('KataGo v1.2では網掛け領域内だけの解析に対応していません。チェックを外し、通常の局面解析を使用してください。');const modern=GoKS12.supports(engineMeta.version),focusNext=modern&&!!$('focus-next')?.checked;
+const plan=A.plan(snapshot,rules,{seconds,infinite,pvLength,region,focusNext},all);
+if(!all&&modern){plan[0].request.focus=focusMoves(snapshot);plan[0].request.reuseCache=following;}const same=session&&JSON.stringify(region)===JSON.stringify(session.region||null)&&A.identity(snapshot)===A.identity(session.snapshot)&&rules===session.rules&&JSON.stringify(engineMeta)===JSON.stringify(session.engine);if(!same){if(!following&&unsaved&&results.size&&!(await KifuDialogs.confirm('保存していない解析結果を、新しい解析で置き換えますか？',{accept:'解析を開始'})))return;results=following&&session&&JSON.stringify(region)===JSON.stringify(session.region||null)&&rules===session.rules&&JSON.stringify(engineMeta)===JSON.stringify(session.engine)?A.rebaseResults(session.snapshot,snapshot,results):new Map();session={snapshot,rules,region,engine:engineMeta,created:new Date().toISOString()};unsaved=results.size>0;}if(all)results=new Map();session.analysisRun={scope:following?"live":all?"all":"current",seconds,infinite,pvLength,started:new Date().toISOString()};session.timing={mode:infinite?"infinite":"seconds",seconds,pvLength};clearPreview();active={snapshot,plan,index:snapshot.index,cursor:0,id:null,seconds,infinite,started:Date.now()};selectedCandidate=0;$('analysis-progress').hidden=infinite;$('analysis-progress').max=plan.length;$('analysis-progress').value=0;note(region?'領域制限中：'+region.length+'交点とパス。評価値は全局の評価です。':plan[0].reset?'配置図として解析します。配置変更以前のコウ履歴・アゲハマは解析に含まれません。':'');if(engineMeta?.legacy&&plan[0].request.initialStones?.length)log('旧版KataGo：配置図を擬似着手で再現します。元の着手履歴・コウ履歴・アゲハマは再現されず、評価が異なる場合があります。');controls();displayState();if(all){if($('batch-disclosure'))$('batch-disclosure').open=true;$('candidate-list').open=false;batchProgress('running',0,plan.length);$('analysis-batch').scrollIntoView({block:'start',behavior:'smooth'});}else{$('batch-progress').hidden=true;}await sendNext();}catch(e){stopBatchProgress();active=null;endLive();note(e.message);controls();}}
 async function cancel(){pausedBatch=null;stopBatchProgress('stopped');endLive();const pending=active;stopping=pending;active=null;if(pending?.id)try{await call('send',{id:uid(),action:'terminate',terminateId:pending.id});}catch(e){log(e.message);}note('');renderGraph();controls();}
 async function toggleBatchPause(){
  if(batchTransition)return;
@@ -510,7 +634,7 @@ window.addEventListener('kifu-record-replaced',()=>{
  clearPreview();$('analysis-progress').hidden=true;$('analysis-progress').value=0;$('batch-progress').hidden=true;$('batch-progress').dataset.state='';note('');controls();displayState();
  if(previous?.id)call('send',{id:uid(),action:'terminate',terminateId:previous.id}).catch(e=>log(e.message));
 });
-window.addEventListener('kifu-position-change',()=>{clearPreview();const s=snap();if(live)scheduleLive();else if(active?.infinite&&s&&(s.index!==active.index||A.identity(s)!==A.identity(session.snapshot)))cancel();displayState();});window.addEventListener('workspace-layout',()=>{clearPreview();overlay.hidden=false;displayState();});KifuDialogs.addExitCheck(()=>!!active||live||unsaved);window.addEventListener('beforeunload',e=>{if(!window.__TAURI_INTERNALS__&&(active||live||unsaved)){e.preventDefault();e.returnValue='';}});
+window.addEventListener('kifu-position-change',()=>{drawFocus();clearPreview();const s=snap();if(live)scheduleLive();else if(active?.infinite&&s&&(s.index!==active.index||A.identity(s)!==A.identity(session.snapshot)))cancel();displayState();});window.addEventListener('workspace-layout',()=>{clearPreview();overlay.hidden=false;displayState();});KifuDialogs.addExitCheck(()=>!!active||live||unsaved);window.addEventListener('beforeunload',e=>{if(!window.__TAURI_INTERNALS__&&(active||live||unsaved)){e.preventDefault();e.returnValue='';}});
 window.addEventListener('pagehide',()=>{if(window.KifuRemote)window.KifuRemote.call('stop').catch(()=>{});else if(native())native()('engine_call',{action:'stop',payload:{}}).catch(()=>{});else if(token)fetch('/api/engine',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json','X-Kifu-Token':token},body:JSON.stringify({action:'stop',payload:{}})}).catch(()=>{});});
 controls();displayState();
 async function stopEstimate(){
