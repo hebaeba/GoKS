@@ -2,10 +2,23 @@ const test=require('node:test'),assert=require('node:assert/strict');
 const V=require('../web/v12.js'),A=require('../web/analysis-core.js'),G=require('../web/gtp.js');
 const s={size:19,komi:6.5,sgf:'(;SZ[19]KM[6.5];B[pd];C[note](;W[dp];B[])(;W[dd];B[qq]))',path:[0,0,0,0],index:0};
 const opts={seconds:5,pvLength:1,focusNext:true};
-test('auto selection by GPU family and CPU fallback',()=>{
- for(const [name,key] of [['NVIDIA GeForce RTX 4080 SUPER','opencl'],['Radeon RX 6800','gfx103X'],['AMD Radeon RX 7900 XTX','gfx110X'],['AMD Radeon 780M','gfx110X'],['Radeon 8060S','gfx1151'],['AMD Radeon RX 9070','gfx120X'],['Intel(R) Arc(TM) Graphics','openvino'],['Intel UHD Graphics','directml'],['','eigenavx2']])assert.equal(V.recommend({gpu:[name],avx2:true}),key);
- assert.equal(V.recommend({gpu:['Intel Arc','NVIDIA RTX']}),'opencl');
- assert.equal(V.recommend({}),'eigen');
+test('manual choices never call hardware detection during setup',()=>{
+ const js=require('node:fs').readFileSync(require('node:path').join(__dirname,'../web/analysis.js'),'utf8');
+ const install=js.slice(js.indexOf('async function installEngine'),js.indexOf('function clearSuggestions'));
+ assert.match(install,/human\|\|selected\?\$\('setup-type'\).value:'eigen'/);
+ assert.doesNotMatch(install,/detectHardware|GoKS12\.recommend/);
+ assert.equal(Object.keys(V.names).length,9);
+});
+test('5 second test uses a rolling numeric median and rejects missing visits',()=>{
+ assert.deepEqual(V.measure([],500),{samples:[100],median:null});
+ assert.deepEqual(V.measure([123,90,101],45),{samples:[90,101,9],median:90});
+ assert.throws(()=>V.measure([],NaN));
+});
+test('repeated OpenCL tuning logs do not reset the elapsed clock',()=>{
+ const js=require('node:fs').readFileSync(require('node:path').join(__dirname,'../web/analysis.js'),'utf8');
+ const fn=js.slice(js.indexOf('function startupLog(')).split('\n')[0];
+ const events=Function("let startupPhase='starting',events=[];function engineState(s){startupPhase=s;events.push(s)}"+fn+"; for(let i=0;i<100;i++)startupLog('OpenCL tuning kernels');return events")();
+ assert.deepEqual(events,['tuning']);
 });
 test('focus gated by engine release',()=>{
  for(const v of [null,'1.2','v1.18.1','KataGo v1.9'])assert.equal(V.supports(v),false);
