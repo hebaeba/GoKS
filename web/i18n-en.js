@@ -1465,7 +1465,7 @@ Object.assign(window.KifuEnglish,{
   "本譜の次の手を重点解析（選択中の変化を含む）": "Focus on the next move along the selected line",
   "PC情報を確認": "Show PC information",
   "自動選択": "Automatic",
-  "選択した版をセットアップ": "Set up selected engine",
+  "推奨・選択版をセットアップ": "Set up suggested or selected engine",
   "速度測定（5秒）": "Speed test (5 s)",
   "KataGo最新版を確認": "Check latest KataGo",
   "エンジンを展開できませんでした。手動セットアップをご利用ください。": "Extraction failed. Please use manual setup."

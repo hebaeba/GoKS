@@ -232,3 +232,5 @@ body .engine-dock #engine-notice:is([data-state="starting"],[data-state="tuning"
 body #engine-log{overflow:auto;overflow-anchor:none}
 #engine-rate:not(:empty){display:block;white-space:pre-line;overflow-wrap:anywhere;user-select:text;padding:7px;background:#edf5f1;color:#193e33}
 body .engine-log[open] #engine-log{height:180px;box-sizing:border-box}
+
+#engine-hardware:not(:empty){display:block;white-space:pre-line;user-select:text;overflow-wrap:anywhere;padding:8px;margin:5px 0;background:#edf5f1;color:#193e33}

@@ -91,11 +91,29 @@ function syncExtras(){
  const label=ready?engineMeta.version+' ／ '+msg:'';
  if($('engine-model-check').textContent!==label)$('engine-model-check').textContent=label;
 }
-async function detectHardware(){
+let lastHardware=null,detecting=null;
+function detectHardware(){
+ if(detecting)return detecting;
+ $('engine-hardware').textContent=tx('PC情報を確認中…','Checking hardware…');
+ lastHardware=null;
+ detecting=readHardware().catch(e=>{$('engine-hardware').textContent=e.message;throw e;}).finally(()=>{detecting=null;});
+ return detecting;
+}
+async function readHardware(){
  const h=await rawCall('install_recommended',{backend:'detect'});
  if(!Array.isArray(h?.gpu))throw Error(tx('機器を検出できませんでした。','Detection failed.'));
 
- $('engine-hardware').textContent=[h.cpu,h.avx2?'AVX2 + FMA':tx('AVX2 + FMA 未確認','AVX2 + FMA unavailable'),...h.gpu,'DLL (GoKS / PATH) '+(h.dll.join(', ')||'—')].filter(Boolean).join(' ／ ');
+ const unknown=tx('取得できません','Unavailable');
+ const cards=h.gpu.map((name,i)=>'GPU '+(i+1)+'  '+name+' ／ '+tx('ドライバー ','Driver ')+(h.drivers?.[i]||unknown));
+ const backend=GoKS12.recommend(h);
+ $('engine-hardware').textContent=[
+  tx('推奨版　','Suggested  ')+GoKS12.names[backend],
+  tx('この版で起動をお試しください。','Please test startup with this backend.'),
+  h.os||'Windows  '+unknown,'CPU  '+(h.cpu||unknown),
+  h.avx2?'AVX2 + FMA':tx('AVX2 + FMA 未確認','AVX2 + FMA unavailable'),
+  ...(cards.length?cards:['GPU  '+unknown]),'DLL (GoKS / PATH) '+(h.dll?.join(', ')||'—')
+ ].join('\n');
+ lastHardware=h;
  return h;
 }
 async function benchmark(){
@@ -125,7 +143,7 @@ async function benchmark(){
 document.addEventListener('DOMContentLoaded',()=>{
  $('candidate-settings').insertAdjacentHTML('beforebegin','<details id="focus-panel"><summary>重点解析</summary><div><label><input type="checkbox" id="focus-actual">本譜の次の手も重点解析</label></div><div><button id="focus-pick">盤上で指定</button> <button id="focus-clear">指定を全消去</button> <strong id="focus-moves"></strong></div><p id="focus-help">KataGo v1.19以降を起動してください。</p><small>空点を再クリックで解除。指定手全体に50％を配分します。</small></details>');
  $('analysis-batch').insertAdjacentHTML('afterbegin','<label><input type="checkbox" id="focus-next">本譜の次の手を重点解析（選択中の変化を含む）</label>');
- $('engine-folder-tools').insertAdjacentHTML('afterbegin','<div id="setup-device"><button id="detect-pc">PC情報を確認</button> <label>通常・人間型の種類 <select id="setup-type" aria-label="Backend"></select></label> <button id="setup-gpu">選択した版をセットアップ</button><div id="engine-hardware"></div><button id="check-release">KataGo最新版を確認</button> <output id="release-result"></output></div><div id="model-tools"><span id="engine-model-check"></span> <button id="engine-speed">速度測定（5秒）</button> <small>同じモデル・同じ設定で比較してください。</small><output id="engine-rate"></output></div>');
+ $('engine-folder-tools').insertAdjacentHTML('afterbegin','<div id="setup-device"><button id="detect-pc">PC情報を確認</button> <label>通常・人間型の種類 <select id="setup-type" aria-label="Backend"><option value="auto">自動選択</option></select></label> <button id="setup-gpu">推奨・選択版をセットアップ</button><div id="engine-hardware"></div><button id="check-release">KataGo最新版を確認</button> <output id="release-result"></output></div><div id="model-tools"><span id="engine-model-check"></span> <button id="engine-speed">速度測定（5秒）</button> <small>同じモデル・同じ設定で比較してください。</small><output id="engine-rate"></output></div>');
  $('setup-device').hidden=!native()||!!window.KifuRemote;
  for(const [key,title] of Object.entries(GoKS12.names))$('setup-type').append(new Option(title,key));
  $('detect-pc').onclick=async()=>{try{await detectHardware();}catch(e){showSetupMessage(e.message);}};
@@ -193,7 +211,7 @@ let missingFileCheck={signature:'',missing:[]};
 function fileSignature(config){return JSON.stringify(['exe','model','config','workdir','extraArgs'].map(k=>config[k]||''));}
 function missingFiles(){return missingFileCheck.signature===fileSignature(paths())?missingFileCheck.missing:[];}
 function recordMissingFiles(config,missing){missingFileCheck={signature:fileSignature(config),missing:missing||[]};controls();}
-function missingFileMessage(missing){const names={humanModel:tx('人間型専用モデル','Human model'),exe:'KataGoの実行ファイル',model:'モデルファイル',config:'GTP設定ファイル',workdir:'作業フォルダー'};return missing.map(k=>names[k]||k).join('・')+'が見つかりません。自動セットアップで修復するか、エンジンリストの「参照」でファイルを指定し直してください。';}
+function missingFileMessage(missing){const names={humanModel:tx('人間型専用モデル','Human model'),exe:'KataGoの実行ファイル',model:'モデルファイル',config:'GTP設定ファイル',workdir:'作業フォルダー'};const name=$('engine-name').value.trim();return (name?'【'+name+'】 ':'')+missing.map(k=>names[k]||k).join('・')+'が見つかりません。自動セットアップで修復するか、エンジンリストの「参照」でファイルを指定し直してください。';}
 // Registered names are editable: reinstallation must identify the engine by path, not by name.
 function engineLocation(path){return String(path||'').trim().replace(/^"|"$/g,'').replace(/\\/g,'/').replace(/\/+/g,'/').replace(/^\.\//,'').toLowerCase();}
 function installedProfileFor(exe){const target=engineLocation(exe),tail=target.match(/(?:^|\/)katago\/(?:katago|katago-eigen)\.exe$/)?.[0];return profiles.find(p=>{const saved=engineLocation(p.exe);return saved===target||(tail&&saved.endsWith(tail));});}
@@ -281,11 +299,23 @@ async function installEngine(human,selected=false){
  if(installing){showSetupMessage('既にセットアップ中です。');return;}
  if(!native()){showSetupMessage('自動セットアップはWindows版GoKSで利用できます。');return;}
  if(pendingCalls||running||handshake){showSetupMessage('エンジンが動作中です。上部右の「終了」で停止してから、セットアップしてください。');return;}
- const backend=human||selected?$('setup-type').value:'eigen';
+ const choice=human||selected?$('setup-type').value:'cpu';
+ let backend=choice;
+ if(choice==='auto'||choice==='cpu'){
+  try{
+   const h=lastHardware||await detectHardware();
+   backend=choice==='auto'?GoKS12.recommend(h):(h.avx2?'eigenavx2':'eigen');
+  }catch(e){
+   if(choice==='auto'){showSetupMessage(tx('PC情報を取得できません。種類を手動で選んでください。','Choose the backend manually.'));return;}
+   backend='eigen';
+  }
+ }
+ if(installing||pendingCalls||running||handshake)return;
  if(!Object.hasOwn(GoKS12.names,backend))return;
  const label=(human?tx('人間型 ','Human '):'')+'KataGo 1.19.0 '+GoKS12.names[backend];
  const answer=await KifuDialogs.confirm(label+' ／ '+tx('モデルも取得します。同じ版の同じ種類を再設定する場合は旧フォルダーをバックアップします。続けますか？','Download engine and model? Reinstalling this variant backs up the previous directory.'),{accept:'セットアップ'});
  if(!answer){showSetupMessage('セットアップを中止しました。');return;}
+ if(installing||pendingCalls||running||handshake)return;
  installing=true;pendingCalls++;controls();installProgress('KataGoをダウンロード中',0);
  let ticker=null,checking=false;
  const check=async()=>{if(checking)return;checking=true;try{const status=await rawCall('install_status');if(status?.running&&typeof status.percent==='number')installProgress(status.stage||'セットアップ中',status.percent);}catch{}finally{checking=false;}};
@@ -504,7 +534,7 @@ function renderGraph(){window.dispatchEvent(new CustomEvent('kifu-evaluation-dat
 
 async function go(index){if(!matches()){note('表示中の棋譜が異なります。保存した解析を読み直してください。');return;}try{await api.analysisAt(index,session.snapshot.sgf);}catch(e){note(e.message);}}
 $('analysis-rules').onchange=displayState;
-async function connect(){if(running||handshake)return;actionFeedback('選択中のエンジンを確認しています。');if(!window.KifuRemote&&!paths().exe&&!paths().model){requestedScope=null;await offerSetup();return;}engineEpoch++;note('');$('engine-error').hidden=true;logs=[];$('engine-log').textContent='';pendingCalls++;controls();try{const config=paths();if(!window.KifuRemote&&(!config.exe||(config.kind!=='gtp'&&!config.model)))throw Error('実行ファイルとモデルのフルパスを指定してください。');
+async function connect(){if(running||handshake)return;clearPreviousWarning();actionFeedback('選択中のエンジンを確認しています。');if(!window.KifuRemote&&!paths().exe&&!paths().model){requestedScope=null;await offerSetup();return;}engineEpoch++;note('');$('engine-error').hidden=true;logs=[];$('engine-log').textContent='';pendingCalls++;controls();try{const config=paths();if(!window.KifuRemote&&(!config.exe||(config.kind!=='gtp'&&!config.model)))throw Error('実行ファイルとモデルのフルパスを指定してください。');
  if(native()&&!window.KifuRemote){const files=await rawCall('check_paths',config);recordMissingFiles(config,files.missing||[]);if(!files.ready){showSetupMessage(missingFileMessage(files.missing||[]));requestedScope=null;return;}}
  try{localStorage.setItem('kifu-engine-paths-v1',JSON.stringify(config));}catch{}speedSamples=[];if($('engine-rate'))$('engine-rate').textContent='';startupAt=Date.now();startupName=window.KifuRemote?'PCのエンジン':$('engine-name').value.trim()||config.exe.split(/[\\/]/).pop();actionFeedback('「'+startupName+'」を起動しています。');engineState('starting','エンジン接続中…','モデルを読み込み、準備しています。CUDA・TensorRT等の初回起動ではチューニングに数分以上かかる場合があります。しばらくお待ちください。');const r=await call('start',{...config,initialRules:$('analysis-rules').value});runningConfig={...config,name:startupName};$('engine-active-name').title='実行ファイル：'+config.exe+'\nモデル：'+config.model+'\n設定：'+(config.config||'標準設定');if($('engine-running-files'))$('engine-running-files').textContent=$('engine-active-name').title;running=true;ready=false;timer??=setInterval(poll,50);engineMeta=r.meta;if(window.KifuRemote)startupName=r.meta?.engine||'PCのエンジン';handshake={id:uid(),time:Date.now()};await call('send',{id:handshake.id,action:'query_version'});note('');timer??=setInterval(poll,50);}catch(e){log(e.message);engineError(e.message);}finally{pendingCalls--;controls();}}
 async function disconnect(){pausedBatch=null;estimateSerial++;if(estimateJob){const job=estimateJob;estimateJob=null;clearTimeout(job.timeout);job.reject(Error('推定を停止しました。'));}stopBatchProgress();engineEpoch++;pendingCalls++;controls();requestedScope=null;endLive();clearPreview();stopping=null;active=null;handshake=null;try{await call('stop');}catch(e){log(e.message);}running=ready=false;runningConfig=null;$('engine-active-name').removeAttribute('title');if($('engine-running-files'))$('engine-running-files').textContent='エンジンは停止しています。';pendingCalls--;note('');engineState('idle','エンジン停止中','上部のエンジン名から選んで起動するか、右の「起動」を押してください。');controls();}
@@ -596,12 +626,24 @@ async function autoConnect(){
 let selectionSequence=0,profileSwitching=false;
 // The top selector starts the chosen saved profile directly. Never let the
 // previous (possibly missing) profile disable other entries in the picker.
+function clearPreviousWarning(){
+ const previous=missingFileCheck.missing.length>0;
+ missingFileCheck={signature:'',missing:[]};
+ showSetupMessage('');
+ if(previous){
+  note('');
+  $('engine-notice-message').textContent='';
+  $('engine-notice').hidden=true;
+ }
+ return previous;
+}
 async function startProfile(id){
  const entry=profiles.find(p=>p.id===id);
  if(!entry){actionFeedback('選択したエンジンは登録されていません。');return false;}
  if(!available){actionFeedback('この環境ではエンジンを起動できません。');return false;}
- if(installing||profileSwitching){actionFeedback('エンジンの処理中です。完了後にもう一度選択してください。');return false;}
+ if(installing||profileSwitching||pendingCalls){actionFeedback('エンジンの処理中です。完了後にもう一度選択してください。');return false;}
  selectionSequence++;
+ const hadWarning=clearPreviousWarning();
  actionFeedback('「'+entry.name+'」の起動を準備しています。');
  profileSwitching=true;
  try{
@@ -613,6 +655,13 @@ async function startProfile(id){
   // Validate before stopping a healthy running engine.
   if(!window.KifuRemote&&native()){
    const checked=await rawCall('check_paths',config);
+   if(hadWarning&&!checked?.ready){
+    actionFeedback('「'+entry.name+'」のファイルを確認中…');
+    $('engine-action-feedback').hidden=false;
+    await new Promise(resolve=>setTimeout(resolve,300));
+    actionFeedback('');
+   }
+   if($('engine-profile').value!==entry.id||fileSignature(paths())!==fileSignature(config))return false;
    const missing=checked?.missing||[];
    recordMissingFiles(config,missing);
    if(!checked?.ready){
