@@ -1474,3 +1474,10 @@ Object.assign(window.KifuEnglish,{
 window.KifuEnglish['本譜の次の手も重点解析']='Also focus on the next recorded move';
 
 Object.assign(window.KifuEnglish,{'通常・人間型の種類':'Backend for normal and human play','同じモデル・同じ設定で比較してください。':'Compare using the same model and settings.','チューニング中':'Tuning'});
+
+Object.assign(window.KifuEnglish,{
+ '先番':'Black first',
+ '先番は置き石なしで黒番、2〜9子は置き石を配置して白番から始めます':'Black first uses no setup stones. With 2–9 handicap stones, White plays first.',
+ '現在の棋譜を置き換えて、先番で始めますか？':'Replace the current record with a Black-first game?',
+ '先番に設定しました。黒番、コミ0.5目です。':'Black plays first. Komi is 0.5 points.'
+});

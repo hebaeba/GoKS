@@ -5,7 +5,7 @@
   const R = GoRules, S = GoSgf, $ = id => document.getElementById(id)||toolRoot?.querySelector('#'+id);
   const firstElement=selector=>document.querySelector(selector)||toolRoot?.querySelector(selector);
   const allElements=selector=>[...new Set([...document.querySelectorAll(selector),...(toolRoot?toolRoot.querySelectorAll(selector):[])])];
-  let root = S.create(), size = 19, choices = new WeakMap(), route = [], frames = [], numberFrames = [], issues = [], index = 0;
+  let root = S.newBoard(), size = 19, choices = new WeakMap(), route = [], frames = [], numberFrames = [], issues = [], index = 0;
   let editing = true, numbers = false, dirty = false, focusPoint = 0, keyboardBoard = false, originalName = 'kifu.sgf';
   let renderMonochrome=false,exportRatio=0;
   let autoTimer=null,autoPlaying=false,analysisPreview=null,boardRotation=0,boardMirror=false;
@@ -345,7 +345,7 @@
     }catch(error){report('読込みできませんでした：'+error.message,true);return false;}finally{recordLoadPending=false;}
   }
   function serialized(){const old=root.props.CA,oldKomi=root.props.KM;root.props.CA=['UTF-8'];root.props.KM=[String(currentKomi())];try{return S.write(root);}finally{if(old)root.props.CA=old;else delete root.props.CA;if(oldKomi)root.props.KM=oldKomi;else delete root.props.KM;}}
-  $('new').onclick=async ()=>{const requestedSize=Number($('size').value);if(!(await okayToReplace()))return;$('sgf').value='';size=requestedSize;root=S.create(size);choices=new WeakMap();index=0;editing=true;dirty=false;focusPoint=0;originalName='kifu.sgf';resetHistory();rebuild();window.dispatchEvent(new Event('kifu-record-replaced'));refresh();report(size+'路の新しい碁盤です。編集モードで石を打てます。');};
+  $('new').onclick=async ()=>{const requestedSize=Number($('size').value);if(!(await okayToReplace()))return;$('sgf').value='';size=requestedSize;root=S.newBoard(size);choices=new WeakMap();index=0;editing=true;dirty=false;focusPoint=0;originalName='kifu.sgf';resetHistory();rebuild();window.dispatchEvent(new Event('kifu-record-replaced'));refresh();report(size+'路の新しい碁盤です。編集モードで石を打てます。');};
   $('view').onclick=async ()=>{if(insertion||!(await canLeave()))return;editing=false;refresh();report('閲覧モードです。棋譜は変更されません。');};$('edit').onclick=()=>{if(scoreSession||exportBusy)return;editing=true;refresh();report('編集モードです。途中から別の手を打つと変化として記録します。');};
   function recentCount(){const n=Number($('recent-count').value==='custom'?$('recent-custom').value:$('recent-count').value);return Number.isInteger(n)&&n>=1&&n<=9999?n:5;}
   $('recent-custom').oninput=()=>{if($('recent-custom').checkValidity()&&$('recent-custom').value){if($('recent').checked)numbers=true;refresh();}};
@@ -496,10 +496,12 @@
     firstElement('.text-label').hidden=true;$('sgf').placeholder='棋譜欄';$('sgf').setAttribute('aria-label','棋譜欄');$('import-text').textContent='棋譜欄から碁盤へ';$('export-text').textContent='碁盤から棋譜欄へ';
     const infoDisplay=$('game-info');infoDisplay.hidden=true;
     // Place handicap on the left, the numeric jump on the right, as before.
-    const settings=document.createElement('div');settings.className='position-settings';settings.innerHTML='<label>置碁の設定 <select id="handicap" title="2〜9子の置石を配置して、新しい棋譜を白番から始めます"><option value="0">選択</option></select></label>';for(let n=2;n<=9;n++)settings.querySelector('select').add(new Option(n+'子',n));settings.append(firstElement('.jump'));firstElement('.actions').after(settings);
-    $('handicap').onchange=async ()=>{const h=Number($('handicap').value);$('handicap').value='0';if(!h||insertion)return;if(size<7){report('置碁の設定は7路以上で使用できます。',true);return;}if(!(await canLeave()))return;if((root.children.length||root.props.AB||root.props.AW)&&!(await KifuDialogs.confirm('現在の棋譜を置き換えて、'+h+'子の置碁を始めますか？',{accept:'置碁を開始'})))return;
+    const settings=document.createElement('div');settings.className='position-settings';settings.innerHTML='<label>置碁の設定 <select id="handicap" title="先番は置き石なしで黒番、2〜9子は置き石を配置して白番から始めます"><option value="0">選択</option><option value="1">先番</option></select></label>';for(let n=2;n<=9;n++)settings.querySelector('select').add(new Option(n+'子',n));settings.append(firstElement('.jump'));firstElement('.actions').after(settings);
+    $('handicap').onchange=async ()=>{const h=Number($('handicap').value);$('handicap').value='0';if(!h||insertion)return;if(h>=2&&size<7){report('置碁の設定は7路以上で使用できます。',true);return;}if(!(await canLeave()))return;if((root.children.length||root.props.AB||root.props.AW)&&!(await KifuDialogs.confirm(h===1?'現在の棋譜を置き換えて、先番で始めますか？':'現在の棋譜を置き換えて、'+h+'子の置碁を始めますか？',{accept:'置碁を開始'})))return;
       const edge=size<=11?2:3,far=size-1-edge,mid=Math.floor(size/2),corners=[[far,edge],[edge,far],[far,far],[edge,edge]],points=h<=4?corners.slice(0,h):h===5?[...corners,[mid,mid]]:h===6?[...corners,[edge,mid],[far,mid]]:h===7?[...corners,[edge,mid],[far,mid],[mid,mid]]:h===8?[...corners,[edge,mid],[far,mid],[mid,edge],[mid,far]]:[...corners,[edge,mid],[far,mid],[mid,edge],[mid,far],[mid,mid]];
-      const before=snapshot();root=S.create(size);root.props.HA=[String(h)];root.props.KM=['0.5'];root.props.AB=points.map(([x,y])=>R.encode(y*size+x,size));root.props.PL=['W'];choices=new WeakMap();index=0;editing=true;remember(before);commentTarget=null;infoTarget=null;rebuild();refresh();report(h+'子の置碁を設定しました。白番・編集モードです。');};
+      const before=snapshot();root=S.newBoard(size,h===1?'senban':'handicap');
+      if(h>=2){root.props.HA=[String(h)];root.props.AB=points.map(([x,y])=>R.encode(y*size+x,size));root.props.PL=['W'];}
+      choices=new WeakMap();index=0;editing=true;remember(before);commentTarget=null;infoTarget=null;rebuild();window.dispatchEvent(new Event('kifu-record-replaced'));refresh();report(h===1?'先番に設定しました。黒番、コミ0.5目です。':h+'子の置碁を設定しました。白番・編集モードです。');};
     const picker=document.createElement('select');picker.id='line-picker';picker.title='本譜・変化を選択します';picker.setAttribute('aria-label','変化を選択');const lineLabel=document.createElement('label');lineLabel.className='line-selector';lineLabel.append('変化を選択 ',picker);$('tree-block').querySelector('h2').after(lineLabel);picker.onchange=async ()=>{const entry=branchCatalog[Number(picker.value)];(await chooseLine(entry,entry.number?entry.anchor:undefined));};
     // Match the user's tool table: left shapes, right characters and areas.
     const table=firstElement('.tool-table'),popup=firstElement('.tool-popup'),tools=$('tools');table.replaceChildren();
@@ -509,7 +511,7 @@
     const commentEditor=firstElement('.editor-fields');commentEditor.hidden=true;$('info-edit').hidden=true;const editGroup=document.createElement('div');editGroup.className='tool-other';
     for(const [label,target,title]of [['コメントの編集',commentEditor,'現在の局面のコメントを編集します'],['対局情報の編集',$('info-edit'),'対局者名やコミなどの対局情報を編集します']]){const button=document.createElement('button');button.type='button';button.dataset.editor='1';button.textContent=label;button.title=title;button.onclick=()=>{commentEditor.hidden=target!==commentEditor;$('info-edit').hidden=target!==$('info-edit');$('info-edit').open=true;tools.querySelector('summary').textContent=label;target.scrollIntoView({block:'nearest'});};editGroup.append(button);}table.after(editGroup);
     const clearShading=document.createElement('button');clearShading.type='button';clearShading.className='clear-shading';clearShading.textContent='網掛けを全消去';clearShading.title='表示中の局面の網掛けだけを消します。取り消しで元に戻せます。';clearShading.onclick=()=>window.dispatchEvent(new Event('kifu-clear-shading'));popup.append(clearShading);
-    const empty=document.createElement('button');empty.type='button';empty.dataset.editor='1';empty.textContent='碁盤をクリア';empty.title='棋譜と盤上のすべての石・記号を消して空盤に戻します';empty.className='clear-board';empty.onclick=async ()=>{if(!editing||insertion||!(await canLeave())||!(await KifuDialogs.confirm('棋譜と盤上のすべての石・記号を消去しますか？',{accept:'消去する'})))return;resetBoardTasks();transaction(()=>{root=S.create(size);originalName='kifu.sgf';choices=new WeakMap();index=0;commentTarget=null;infoTarget=null;},'碁盤をクリアしました。取り消しで戻せます。');window.dispatchEvent(new Event('kifu-record-replaced'));window.dispatchEvent(new Event('kifu-board-cleared'));clearTimeout(recoveryTimer);tools.open=false;};popup.append(empty);
+    const empty=document.createElement('button');empty.type='button';empty.dataset.editor='1';empty.textContent='碁盤をクリア';empty.title='棋譜と盤上のすべての石・記号を消して空盤に戻します';empty.className='clear-board';empty.onclick=async ()=>{if(!editing||insertion||!(await canLeave())||!(await KifuDialogs.confirm('棋譜と盤上のすべての石・記号を消去しますか？',{accept:'消去する'})))return;resetBoardTasks();transaction(()=>{root=S.newBoard(size);originalName='kifu.sgf';choices=new WeakMap();index=0;commentTarget=null;infoTarget=null;},'碁盤をクリアしました。取り消しで戻せます。');window.dispatchEvent(new Event('kifu-record-replaced'));window.dispatchEvent(new Event('kifu-board-cleared'));clearTimeout(recoveryTimer);tools.open=false;};popup.append(empty);
     popup.querySelector('.close-tools').title='ツールの使用を終了して通常の操作に戻ります';popup.querySelector('.close-tools').addEventListener('click',()=>{commentEditor.hidden=true;$('info-edit').hidden=true;});
     // File loading: the three original choices, with a manual encoding override.
     const loadMenu=$('open').closest('details');loadMenu.id='load-menu';loadMenu.querySelector('summary').title='棋譜をファイルまたは棋譜欄から読み込みます';$('open').textContent='ファイルから';$('open').title='SGF・NGF・UGF・UGI・GIB・MGTの棋譜を選びます';const fromText=document.createElement('button');fromText.type='button';fromText.id='load-text-choice';fromText.textContent='棋譜欄から';fromText.title='下の棋譜欄の棋譜を読み込みます';fromText.onclick=()=>{$('import-text').click();loadMenu.open=false;};loadMenu.append(fromText);
@@ -608,7 +610,7 @@
     fillHatchedAreaAt,
     matchReset(){
       if(insertion||scoreSession||exportBusy||!canLeaveSync())throw Error('編集中の操作を終了してください。');
-      const komi=currentKomi();editing=true;if(!transaction(()=>{root=S.create(size);root.props.KM=[String(komi)];originalName='kifu.sgf';choices=new WeakMap();index=0;commentTarget=null;infoTarget=null;analysisPreview=null;},'新しい対局用に盤面をクリアしました。'))throw Error('盤面をクリアできませんでした。');
+      const komi=currentKomi();editing=true;if(!transaction(()=>{root=S.newBoard(size);root.props.KM=[String(komi)];originalName='kifu.sgf';choices=new WeakMap();index=0;commentTarget=null;infoTarget=null;analysisPreview=null;},'新しい対局用に盤面をクリアしました。'))throw Error('盤面をクリアできませんでした。');
       window.dispatchEvent(new Event('kifu-record-replaced'));
     },
     async matchFreeSetup(){
@@ -623,7 +625,7 @@
       if(!Number.isInteger(h)||h<0||h>9||h===1)throw Error('置き石数が不正です。');
       if(h&&size<7)throw Error('置碁の設定は7路以上で使用できます。');
       const edge=size<=11?2:3,far=size-1-edge,mid=Math.floor(size/2),corners=[[far,edge],[edge,far],[far,far],[edge,edge]],points=h<=4?corners.slice(0,h):h===5?[...corners,[mid,mid]]:h===6?[...corners,[edge,mid],[far,mid]]:h===7?[...corners,[edge,mid],[far,mid],[mid,mid]]:h===8?[...corners,[edge,mid],[far,mid],[mid,edge],[mid,far]]:[...corners,[edge,mid],[far,mid],[mid,edge],[mid,far],[mid,mid]];
-      this.matchReset();if(h){root.props.HA=[String(h)];root.props.AB=points.map(([x,y])=>R.encode(y*size+x,size));root.props.PL=['W'];root.props.KM=['0.5'];}else root.props.KM=['6.5'];infoTarget=null;commentTarget=null;rebuild();refresh();
+      this.matchReset();if(h){root.props.HA=[String(h)];root.props.AB=points.map(([x,y])=>R.encode(y*size+x,size));root.props.PL=['W'];root.props.KM=['0.5'];}else root.props.KM=[S.defaultKomi(size)];infoTarget=null;commentTarget=null;rebuild();refresh();
     },
     matchSaved(expected){
       // A match-only save covers this document only when no other branches or future moves exist.
@@ -634,7 +636,8 @@
     },
     matchInfo(info){
       if(insertion||scoreSession||exportBusy||!canLeaveSync())throw Error('編集中の操作を終了してください。');
-      const before=snapshot();for(const [key,value] of Object.entries(info)){if(!['PB','PW','GN','RU','RE','DT','KM'].includes(key))continue;if(value)root.props[key]=[String(value)];else delete root.props[key];}
+      const before=snapshot();for(const [key,value] of Object.entries(info)){if(!['PB','PW','GN','RU','RE','DT','KM','XIGSENBAN'].includes(key))continue;if(value)root.props[key]=[String(value)];else delete root.props[key];}
+      if(info.XIGSENBAN==='1')root.props.PL=['B'];
       remember(before);infoTarget=null;editing=true;tool='play';$('tool').value='play';refresh();
     },
     async matchPlay(point,expected,rules="japanese"){

@@ -6,6 +6,12 @@ GoKifuStudio is a Windows PC application for editing Go game records, analyzing 
 
 ## GoKS-pre.1.2
 
+Choose Black first in Handicap or in the Match game type. Black plays first without setup stones and gives White 0.5 points of komi.
+
+For a new even game, komi defaults to 6.5 points on boards from 8×8 through 19×19 and zero on boards from 4×4 through 7×7. Imported records retain their specified komi.
+
+Suggested komi is 9 points on a 7×7 board and 4 points on a 6×6 board. On 5×5 and 4×4 boards, White is usually wiped out. To use these suggested values, select an even game and enter the komi manually.
+
 Under Engine, click Show PC information to see Windows, CPU, GPU, driver and backend details. Leave Automatic selected and click Set up suggested or selected engine. Confirm to install KataGo v1.19.0 and a model. Check latest KataGo only queries GitHub.
 
 Automatic selection is experimental. Hardware names and CPU features do not guarantee compatibility or speed. You can also select manually. The CPU shortcut selects Eigen AVX2 when AVX2 and FMA are available, otherwise Eigen. Human setup uses the same selector. Register CUDA and TensorRT manually.
@@ -96,7 +102,7 @@ The bottom of the graph shows move numbers only. Tick labels are thinned to avoi
 
 The engine with the Startup radio button selected at the right of Engine List is launched when GoKS starts. The ↑ and ↓ controls beside the registered-engine count move the selected engine. If the registered engine or its files cannot be found, a warning is displayed. No engine is registered on the first launch.
 
-Set up a game in New Game (Players / Conditions). Before starting, the settings and controls can be collapsed together. Once the game begins, the controls and a panel showing Black's and White's names, even game / handicap count, and komi appear. Pause and Takeback reuse the KataGo engines running the game; older engines without interruptible search support may need to restart when interrupted during thinking.
+Set up a game in New Game (Players / Conditions). Before starting, the settings and controls can be collapsed together. Once the game begins, the controls and a panel showing Black's and White's names, even game / Black first / handicap count, and komi appear. Pause and Takeback reuse the KataGo engines running the game; older engines without interruptible search support may need to restart when interrupted during thinking.
 
 In a human-versus-KataGo game, the score-difference graph is from Black's perspective. In AI-versus-AI games, both win rate and score difference are shown from each AI's own perspective. Switching between Simple View and Normal View preserves the record and game. Keyboard controls are listed in the left panel under Key controls.
 

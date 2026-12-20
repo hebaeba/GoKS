@@ -81,6 +81,19 @@
     return parts.join('') + '\n';
   }
   function create(size = 19) { return node({GM: ['1'], FF: ['4'], CA: ['UTF-8'], AP: ['IndependentGoEditor:0.4.0'], SZ: [String(size)], KM: ['0']}); }
-  const api = {parse, write, node, create, LIMIT};
+  // Defaults only for newly created boards. Importers use create() or parse().
+  function defaultKomi(size,kind='even'){return kind==='even'?(size<=7?'0':'6.5'):'0.5';}
+  function newBoard(size=19,kind='even'){
+    const game=create(size);
+    game.props.KM=[defaultKomi(size,kind)];
+    if(kind==='senban'){game.props.PL=['B'];game.props.XIGSENBAN=['1'];}
+    return game;
+  }
+  function gameKind(p){
+    if(p.XIGFREEHANDICAP)return 'free';
+    if(Number(p.HA?.[0])>=2)return 'handicap';
+    return p.XIGSENBAN?.[0]==='1'&&Number(p.KM?.[0])===0.5&&p.PL?.[0]!=='W'?'senban':'even';
+  }
+  const api = {defaultKomi,newBoard,gameKind,parse, write, node, create, LIMIT};
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.GoSgf = api;
 })(typeof globalThis === 'undefined' ? this : globalThis);
