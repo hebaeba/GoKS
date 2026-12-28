@@ -11,7 +11,7 @@ test('Release versions agree across Windows, Cargo, UI and documentation',()=>{
   assert.ok(read(f).includes(label),f);
 });
 test('Both local manuals cover clock speech and hardware reports',()=>{
- for(const [lang,word] of [['','時計の音'],['-en','Clock sound']])
+ for(const [lang,word] of [['','対局時計の音'],['-en','Game clock sound']])
   for(const f of ['Manual.html','web/README'+lang+'.html','README'+lang+'.md'])
    for(const text of [word,'4080 SUPER','gfx103X','gfx120X'])assert.ok(read(f).includes(text),f+' '+text);
 });

@@ -1,5 +1,5 @@
 {
-  "update": 147,
+  "update": 148,
   "files": {
     "scripts/check-window-assets.cjs": "a7448eb8c05857e9c1026e6dee56b054a4390bbda129eb0e8693efc7c688eb31",
     "src-tauri/src/auxiliary.rs": "c4e2aa9ae69c6846785898eaa0a726851f510377005cd5929c352f7a1d49a1b4",
@@ -8,8 +8,8 @@
     "src-tauri/src/window_state.rs": "0d7e80d4a59f1a80ac86d3c3f107c14e808a84d0d2b6d580d4396c92038d8389",
     "tests/i18n96.test.cjs": "cbb6beab6990e08ea4b63f3f31c25a72e4e43ca6f25919af0405ea3cbc72f878",
     "tests/update96-native-ui.cjs": "ddadd7497c3a0a21304a65746cfde0d5ab38823befbd0f41137534e1a8b24bd2",
-    "web/README-en.html": "3e7dfbe0d3a865a47e5362682be125ddb8071804180ad0d642670ebb55d37dc2",
-    "web/README.html": "a8fc16bcaccf43f196719ee0f46ca7a254bc356bf87d7a24f3d505ebd523258d",
+    "web/README-en.html": "25476e38dcc92e0d225396c2aa7874165f124141c8bf79425aacb6b8d9ff21e0",
+    "web/README.html": "37ebe3041452f5a0ced1c219f1c73be1005957a74644eb200ed51dd870aaca91",
     "web/analysis-core.js": "ee5bd66d8ccd9da8974b55900a273eaa73df98837b827cbaa1bc71b570771420",
     "web/analysis.css": "3f6be5baf00d11ef2b5d40732f5ea5a0e0005c92b9c5f377362d6b311ea5f11f",
     "web/analysis.js": "5083ff0e428bfd035c180f9ab6322415402f0f25d890594522d633e42bc050b3",
@@ -38,7 +38,7 @@
     "web/image-board.css": "5e822932c42e2355b8e3af8a52fd6d27536cd2fc98a8d27d5e98ce9dd1caf6ff",
     "web/image-board.js": "afb89964ecf993fec15d91d24944263d021b989d6fdaa480720b33c7d675501c",
     "web/import.js": "05bacfadd1c9a6c30ab39cac4ba696824cbc77a9e219747cbddfb23203c10b64",
-    "web/index.html": "0ddf9fd62e94593b4966aa8bfbfbda0541d72676cc09bc7154ebec1bfb6155db",
+    "web/index.html": "ccc7f2daa3cf09280415021408a7fc874d05f6878504e0eb8d39eb36d8bd6dac",
     "web/interaction.js": "00bccde8749abf77aeb0eef66927d37b1df0a66bb103f527f72a1f45abec0e85",
     "web/layout60.css": "5a2cd99ec8ac92b730f81be0ffba6d6f07dda502340043e468c4102102027509",
     "web/layout60.js": "ad0bb19c1d80e8d38605a22fe10f94e27c34a7a7ed3c0a0e6c671c46ff117406",
@@ -47,7 +47,7 @@
     "web/match-core.js": "e196360ca44970ab1a37214d68f9ff9951223c9642092ac117f5c3bfc9211931",
     "web/match-ranking.js": "c7544e20adfd0646510345a55c954faeaea8e263d3a0ad95f77f312a1cbdc33a",
     "web/match.css": "5bcc547ad42c504b2cc6ea8da8b111483117cd87f30231bd82e069cb2eaeedbc",
-    "web/match.js": "b8cfcf9b38739ec12595279454bd9de2ddfe9603442eb91855d2f6d464304daf",
+    "web/match.js": "bfab8d5523c4b1ea797caf3ff6dbafb4357b91c0bc73b739668f636044c8dd3d",
     "web/panel-view.js": "4a8cebfd0450e0c285f1c716a32aac871e9619bc360f877e3b4e4ddba27574ae",
     "web/panel-window.js": "6abb715a0396367384b7c71a3dac5867fe0cf2ddb750b026f3e29f1651a82c39",
     "web/panel.html": "7057df5ce2bfeb0369ba8280e7b52441e78486f22b5f0ef0b5d5ba87362b742c",
@@ -127,6 +127,8 @@
     "config/human_gtp.cfg": "61d24c848874649735a1b68524138bb9b414f6dae1a9d0e41fd5881d9d405e8f",
     "tests/update132-stones.test.cjs": "79a64707af30db7c4d08f3cb9233e549acb9b806b3330256bd1180377e73fd73",
     "tests/update133-live.test.cjs": "18c4229ff1881ea83719755481ab4ac4f0235319b0f18d80436164b5c7994bad",
-    "web/v12.js": "def57c27bba91d7d9affca42b5b4b0490a7f25c4341a94e5fd832314131e0a9d"
+    "web/v12.js": "def57c27bba91d7d9affca42b5b4b0490a7f25c4341a94e5fd832314131e0a9d",
+    "web/clock-audio.js": "34b21762433d8a4f82770389bed807fb1086a4c09bd999f291de1d82140b2235",
+    "tests/voice146.test.cjs": "b0b4829b52b2205721857cac3274bc90dcde25979497905fe1eabb755e4c97c0"
   }
 }

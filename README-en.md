@@ -126,7 +126,7 @@ Only the input fields needed for the selected system are normally shown on one l
 
 An independent clock window opens at the start of the game. Reopen it with Game Clock. Closing the window does not stop the clock. Pausing the game, calculating estimates, and confirming moves pause the clock. Takeback does not return time already spent, and any increments or block renewals earned by undone moves are reversed; this may cause flagfall.
 
-In Match, set Clock sound to Voice (UI language), Japanese, English or Beep. The default follows the interface language. Choose a local voice, adjust Pitch and use Preview to hear the one-minute call. The clock announces 4, 3, 2 and 1 minute remaining in main time and each timed period. It counts up from “one” with 10 seconds left to “ten” with 1 second left. Watch the clock for the actual deadline. If no matching local voice is available, each call becomes a beep. Clear Clock sound in the clock window to mute all calls.
+In Match, set Game clock sound to Automatic (display language), Japanese, English or Beep. The default follows the interface language. Adjust Pitch and use Preview to hear the one-minute call. The clock announces 4, 3, 2 and 1 minute remaining in main time and each timed period. It counts up from “one” with 10 seconds left to “ten” with 1 second left. Watch the clock for the actual deadline. Both languages are built in and work offline without installing voices. Clear Clock sound in the clock window to mute all calls.
 
 In Beep mode, byo-yomi sounds a warning every second, with a stronger sound on the last second and final period. Other modes sound warnings during the final ten seconds. Uncheck Clock sound in the clock window to mute the warnings.
 
