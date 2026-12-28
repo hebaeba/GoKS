@@ -1,10 +1,12 @@
 # GoKifuStudio / Go棋譜Studio
 
-**GoKS-pre.1.2 (internal version 1.2.0-pre.1)**
+**GoKS-v1.2 (internal version 1.2.0)**
 
 GoKifuStudio is a Windows PC application for editing Go game records, analyzing positions with KataGo, and playing games. It supports Japanese and English and both Normal View and Simple View. The executable is `GoKS.exe`.
 
-## GoKS-pre.1.2
+## Changes in GoKS-v1.2
+
+The game clock now speaks Japanese and English. See “Human game clock” for setup.
 
 Choose Black first in Handicap or in the Match game type. Black plays first without setup stones and gives White 0.5 points of komi.
 
@@ -14,9 +16,11 @@ Suggested komi is 9 points on a 7×7 board and 4 points on a 6×6 board. On 5×5
 
 Under Engine, click Show PC information to see Windows, CPU, GPU, driver and backend details. Leave Automatic selected and click Set up suggested or selected engine. Confirm to install KataGo v1.19.0 and a model. Check latest KataGo only queries GitHub.
 
-Automatic selection is experimental. Hardware names and CPU features do not guarantee compatibility or speed. You can also select manually. The CPU shortcut selects Eigen AVX2 when AVX2 and FMA are available, otherwise Eigen. Human setup uses the same selector. Register CUDA and TensorRT manually.
+Automatic selection uses the GPU name and CPU features. Check compatibility and speed on your PC. You can also select manually. The CPU shortcut selects Eigen AVX2 when AVX2 and FMA are available, otherwise Eigen. Human setup uses the same selector. Register CUDA and TensorRT manually.
 
-After initial tuning, stop analysis and run Speed test three times. The estimate divides visits by five seconds on a fixed four-move 19×19 position. Restarting the engine resets the rolling three-run median. Use the same model and search settings. Report human-style results separately.
+Users reported successful runs with ONNX DirectML on a GeForce RTX 4080 SUPER and ROCm gfx103X on the integrated AMD Radeon Graphics of a Ryzen 9 7950X. We have no hardware test reports yet for ONNX OpenVINO or ROCm gfx110X, gfx1151 or gfx120X. If startup fails, try Eigen CPU.
+
+After initial tuning, stop analysis and run Speed test three times. The estimate divides visits by five seconds on a fixed four-move 19×19 position. Restarting the engine resets the rolling three-run median. Use the same model and search settings. Compare human-style results separately.
 
 Under Analysis, open Focus analysis and click Pick moves. Enable the next recorded move option to follow the game as you navigate. Click empty intersections to toggle rings, then click Done to resume play. Moves share 50% of search and are cleared on position changes. When shading is enabled, pick inside the region.
 
@@ -40,7 +44,7 @@ Open **Individual downloads** under Engine. Choose **Get CPU engine** to downloa
 
 For instructions, open the included [Manual.html](Manual.html) and choose Japanese or English.
 
-If this is the source ZIP, it does not include an executable. Run the Windows build using GitHub Actions and obtain the generated `GoKS-pre.1.2` artifact. Do not confuse the ready-to-use Windows ZIP from Releases with GitHub's automatically generated “Source code” archives.
+If this is the source ZIP, it does not include an executable. Run the Windows build using GitHub Actions and obtain the generated `GoKS-v1.2` artifact. Do not confuse the ready-to-use Windows ZIP from Releases with GitHub's automatically generated “Source code” archives.
 
 ## Changes in GoKS-v.1.1
 
@@ -122,7 +126,9 @@ Only the input fields needed for the selected system are normally shown on one l
 
 An independent clock window opens at the start of the game. Reopen it with Game Clock. Closing the window does not stop the clock. Pausing the game, calculating estimates, and confirming moves pause the clock. Takeback does not return time already spent, and any increments or block renewals earned by undone moves are reversed; this may cause flagfall.
 
-Byo-yomi sounds a warning every second, with a stronger sound on the last second and final period. Other modes sound warnings during the final ten seconds. Uncheck Clock sound in the clock window to mute the warnings.
+In Match, set Clock sound to Voice (UI language), Japanese, English or Beep. The default follows the interface language. Choose a local voice, adjust Pitch and use Preview to hear the one-minute call. The clock announces 4, 3, 2 and 1 minute remaining in main time and each timed period. It counts up from “one” with 10 seconds left to “ten” with 1 second left. Watch the clock for the actual deadline. If no matching local voice is available, each call becomes a beep. Clear Clock sound in the clock window to mute all calls.
+
+In Beep mode, byo-yomi sounds a warning every second, with a stronger sound on the last second and final period. Other modes sound warnings during the final ten seconds. Uncheck Clock sound in the clock window to mute the warnings.
 
 ## Contents of the Windows distribution ZIP
 
