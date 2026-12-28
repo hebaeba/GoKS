@@ -32,6 +32,6 @@ jobs:
       - name: Collect Windows executable
         uses: actions/upload-artifact@v6
         with:
-          name: GoKS-pre.1.2
+          name: GoKS-v1.2
           path: dist/*
           if-no-files-found: error
